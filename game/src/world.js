@@ -14,6 +14,10 @@ export class World {
   constructor(sound) {
     this.sound = sound;
     this.t = 0;
+    // Age of the current comms line in seconds. During play the box is
+    // transient (render.js fades it on this clock); it starts at
+    // Infinity — "posted long ago" — so nothing shows until say().
+    this.commsT = Infinity;
     // Cabinet-session counters: real plays through this page load. They
     // are NOT reset by toTitle/startGame — the game-over CABINET panel
     // reads them, and a fresh page load honestly starts them again.
@@ -92,6 +96,13 @@ export class World {
     this.sound.coin();
   }
 
+  // Post a radio line from LT. NOVA: replaces whatever she was saying
+  // and restarts the transient clock, so the box fades in fresh.
+  say(text) {
+    this.comms = text;
+    this.commsT = 0;
+  }
+
   stageSpec(n) {
     const row = STAGES[Math.min(n - 1, STAGES.length - 1)];
     const extra = Math.max(0, n - STAGES.length);
@@ -121,7 +132,8 @@ export class World {
   startStage(n) {
     this.stage = n;
     this.spec = this.stageSpec(n);
-    this.comms = this.spec.boss ? 'CORE EXPOSED — HIT IT!' : `STAGE ${n} — GIVE 'EM FIRE!`;
+    if (this.spec.boss) this.say('CARRIER INBOUND — BRACE!');
+    else this.say(`STAGE ${n} — GIVE 'EM FIRE!`);
     this.mode = 'banner';
     this.bannerTimer = 1.9;
     this.pbullets = [];
@@ -163,9 +175,11 @@ export class World {
     // so the kill pays base × (1 + 0.5 × chainTier); then the chain grows
     // by one (cap x8) and its 2.5 s decay window restarts.
     const base = SCORES[h.kind] || 100;
-    const pts = Math.round(base * (1 + 0.5 * this.chain));
-    this.chain = Math.min(CHAIN.cap, this.chain + 1);
-    if (this.chain === 4) this.comms = 'CHAIN x4 — KEEP IT HOT!';
+    const tierBefore = this.chain;
+    const pts = Math.round(base * (1 + 0.5 * tierBefore));
+    this.chain = Math.min(CHAIN.cap, tierBefore + 1);
+    if (this.chain === 4) this.say('CHAIN x4 — KEEP IT HOT!');
+    if (this.chain === CHAIN.cap && tierBefore < CHAIN.cap) this.say('MAX CHAIN — UNSTOPPABLE!');
     this.chainTimer = CHAIN.window;
     if (this.chain > this.maxChain) this.maxChain = this.chain;
     this.addScore(pts, h.x, h.y, `+${pts}`);
@@ -198,11 +212,11 @@ export class World {
     this.ebullets = [];
     if (this.lives < 0) {
       this.mode = 'over';
-      this.comms = 'SIGNAL LOST… COIN TO CONTINUE.';
+      this.say('SIGNAL LOST… COIN TO CONTINUE.');
       this.continueTimer = 9.9;
       this.finalScore = this.score;
     } else {
-      if (this.lives <= 1) this.comms = 'HULL CRITICAL — ONE SHIP LEFT!';
+      if (this.lives <= 1) this.say('HULL CRITICAL — ONE SHIP LEFT!');
       p.x = 640; p.y = 592;
       p.shieldTimer = PLAYER.respawnShieldSeconds;
     }
@@ -235,6 +249,7 @@ export class World {
 
   update(dt, input) {
     this.t += dt;
+    this.commsT += dt; // the transient comms clock (Infinity + dt stays Infinity)
     // Chain decay: let the window run out and the chain goes cold.
     if (this.chainTimer > 0) {
       this.chainTimer -= dt;
@@ -451,6 +466,13 @@ export class World {
     this.ebullets = this.ebullets.filter((b) => !b.dead);
     this.drops = this.drops.filter((d) => !d.dead);
     if (this.carrier && this.carrier.dead) this.carrier = null;
+
+    // Boss core exposed: the first time the carrier's hull falls to
+    // half, the core is bare — LT. NOVA calls it, once per carrier.
+    if (this.carrier && !this.carrier.coreExposed && this.carrier.hp <= this.carrier.maxHp / 2) {
+      this.carrier.coreExposed = true;
+      this.say('CORE EXPOSED — HIT IT!');
+    }
 
     // Stage clear: nothing left alive and nothing left to come.
     if (this.hostilesLeft() === 0 && this.mode === 'play') {

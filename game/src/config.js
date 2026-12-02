@@ -6,9 +6,8 @@ export const VIEW_W = 1280;
 export const VIEW_H = 720;
 
 // Playfield: the starfield fills the whole cabinet screen; the HUD owns the
-// top 64 px and the bottom 80 px (readouts row + comms row), ships fight
-// in between.
-export const FIELD = { top: 72, bottom: 636, left: 24, right: 1256 };
+// top 64 px and the bottom 56 px (one strip row), ships fight in between.
+export const FIELD = { top: 72, bottom: 660, left: 24, right: 1256 };
 
 export const PLAYER = {
   radius: 15,
@@ -38,6 +37,13 @@ export const SCORES = {
 // base × (1 + 0.5 × chainTier), where chainTier is the chain count built
 // up BEFORE that kill (0 when cold) — so a hot chain pays up to 5x base.
 export const CHAIN = { window: 2.5, cap: 8 };
+
+// COMMS: LT. NOVA's radio segment, inline in the bottom strip row.
+// During play it is transient — an event posts a line (world.say), the
+// segment fades in over fadeSeconds, holds fully visible for
+// holdSeconds, then fades out over fadeSeconds. On the title and
+// game-over screens the segment is permanent.
+export const COMMS = { fadeSeconds: 0.4, holdSeconds: 3.0 };
 
 export const POWERUP_KINDS = ['RAPID', 'SPREAD', 'AEGIS', 'BOMB', 'LIFE', 'GEM'];
 export const POWERUP_SECONDS = { RAPID: 12, SPREAD: 14, AEGIS: 9999 };

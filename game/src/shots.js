@@ -75,6 +75,7 @@ export function applyShot(world, name) {
     w.queue = { divers: 0, weavers: 0, rocks: 0 };
     w.scenery = 'planet'; // nebula clouds + the ringed planet behind the fight
     w.comms = 'CHAIN x5 — KEEP IT HOT!';
+    w.commsT = 1.2; // staged inside the transient window: the box fully visible
     w.chain = 5; w.chainTimer = 1.5; w.maxChain = 6; // CHAIN x5, decay bar at 60%
     // The player, mid-strafe, SPREAD shot blazing.
     w.player.x = 560; w.player.y = 566;
@@ -179,6 +180,7 @@ export function applyShot(world, name) {
     w.queue = { divers: 0, weavers: 0, rocks: 0 };
     w.scenery = 'station'; // docking-station pylons flanking the boss arena
     w.comms = 'CORE EXPOSED — HIT IT!';
+    w.commsT = 1.2; // staged inside the transient window: the box fully visible
     w.chain = 7; w.chainTimer = 1.0; w.maxChain = 7; // CHAIN x7, decay bar at 40%
     w.shotWarning = true; // the red WARNING strip, frozen across the playfield top
     // Player parked in the carrier's firing lane: the stream lands on the hull.

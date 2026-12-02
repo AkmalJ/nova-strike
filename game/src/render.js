@@ -2,11 +2,22 @@
 // boss bar, bottom control-panel strip) frame a playfield that is always
 // busy: starfield, formations, bullet streams, explosions, score popups.
 
-import { VIEW_W, VIEW_H, FIELD, PALETTE, HI_SCORES, fmtScore, SCORES, CHAIN, CARRIER } from './config.js';
+import { VIEW_W, VIEW_H, FIELD, PALETTE, HI_SCORES, fmtScore, SCORES, CHAIN, CARRIER, COMMS } from './config.js';
 import { drawSprite, drawRock, drawCarrier } from './sprites.js';
 
 const FONT = '"Arial Black", "Segoe UI", Arial, sans-serif';
 let overlayCache = null;
+
+// Width of a string in the same font/spacing text() would draw it with,
+// so HUD placement is measured, never guessed.
+function measure(ctx, str, size, spacing) {
+  ctx.save();
+  ctx.font = `900 ${size}px ${FONT}`;
+  try { ctx.letterSpacing = `${spacing}px`; } catch { /* older canvas */ }
+  const wdt = ctx.measureText(str).width;
+  ctx.restore();
+  return wdt;
+}
 
 function text(ctx, str, x, y, size, colour, align = 'left', spacing = 2) {
   ctx.save();
@@ -158,32 +169,55 @@ function hud(ctx, world) {
     text(ctx, 'WARNING — SKY CARRIER APPROACHING', 640, 140, 22, '#ffffff', 'center', 3);
   }
 
-  // ---- bottom control-panel strip (two rows: readouts, then comms) ----
+  // ---- bottom control-panel strip: ONE row (the v2 layout) ----
   ctx.fillStyle = 'rgba(8,10,28,0.94)';
-  ctx.fillRect(0, 640, VIEW_W, 80);
+  ctx.fillRect(0, 664, VIEW_W, 56);
   ctx.fillStyle = PALETTE.panelEdge;
-  ctx.fillRect(0, 640, VIEW_W, 3);
+  ctx.fillRect(0, 664, VIEW_W, 3);
+  // ---- LT. NOVA comms segment: portrait + name + radio line, inline in
+  // the strip row on the readouts' baseline — no box, no second row.
+  // Permanent on the title and game-over screens. During play it is
+  // transient: world.say() posts a line, the segment fades in, holds
+  // fully visible for COMMS.holdSeconds, then fades out; the rest of
+  // the time the segment is simply empty strip.
+  const msgW = w.comms ? measure(ctx, w.comms, 13, 0) : 0;
+  let commsAlpha = 1;
+  if (w.mode !== 'title' && w.mode !== 'over') {
+    const age = w.commsT ?? Infinity;
+    const fade = COMMS.fadeSeconds;
+    const gone = fade + COMMS.holdSeconds + fade;
+    commsAlpha = Math.max(0, Math.min(1, age / fade, (gone - age) / fade));
+  }
+  // Draw the segment with its left edge at x: portrait, name, line.
+  const drawComms = (x, baseY, portraitCY, gap, labelSp) => {
+    const lw = measure(ctx, 'LT. NOVA', 13, labelSp);
+    drawSprite(ctx, 'pilot', x + 14, portraitCY, 28);
+    text(ctx, 'LT. NOVA', x + 28 + gap, baseY, 13, PALETTE.yellow, 'left', labelSp);
+    text(ctx, w.comms, x + 28 + gap + lw + gap, baseY, 13, '#e8ecff', 'left', 0);
+    return 28 + gap + lw + gap + msgW; // segment width
+  };
   if (w.mode === 'title') {
-    // attract mode: no in-game state on the strip — the cabinet just
-    // blinks its start prompt in the centre zone (same 1.6 Hz beat as
-    // the marquee's INSERT COIN, so the two blink together).
+    // attract mode: no in-game state on the strip. The comms segment
+    // rides inline at the left, the cabinet blinks its start prompt in
+    // the centre (same 1.6 Hz beat as the marquee's INSERT COIN).
+    if (w.comms) drawComms(30, 688, 694, 8, 1);
     if (Math.floor(w.t * 1.6) % 2 === 0) {
-      text(ctx, 'PRESS ENTER — START', 640, 668, 19, PALETTE.yellow, 'center');
+      text(ctx, 'PRESS ENTER — START', 640, 688, 19, PALETTE.yellow, 'center');
     }
   } else {
-    text(ctx, 'LIVES', 40, 668, 15, PALETTE.cyan);
+    text(ctx, 'LIVES', 40, 688, 15, PALETTE.cyan);
     const ships = Math.max(0, w.lives ?? 3);
-    for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 674, 26);
+    for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 694, 26);
     // DANGER: last ship standing — the cabinet says so, in red, by the lives.
     if (w.mode === 'play' && (w.lives ?? 3) <= 1 && Math.floor(w.t * 2.4) % 2 === 0) {
-      text(ctx, 'DANGER', 196, 668, 15, PALETTE.red);
+      text(ctx, 'DANGER', 196, 688, 15, PALETTE.red);
     }
-    text(ctx, 'BOMBS', 330, 668, 15, PALETTE.orange);
+    text(ctx, 'BOMBS', 330, 688, 15, PALETTE.orange);
     for (let i = 0; i < Math.max(0, w.bombs ?? 2); i++) {
       ctx.fillStyle = PALETTE.orange;
-      ctx.beginPath(); ctx.arc(412 + i * 26, 676, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(412 + i * 26, 696, 8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = PALETTE.yellow;
-      ctx.fillRect(410 + i * 26, 664, 4, 5);
+      ctx.fillRect(410 + i * 26, 684, 4, 5);
     }
     // active power readout, always captioned
     const p = w.player;
@@ -194,23 +228,44 @@ function hud(ctx, world) {
       else if (p.spreadTimer > 0) { power = `POWER: SPREAD SHOT ${p.spreadTimer.toFixed(1)}s`; frac = p.spreadTimer / 14; }
       else if (p.rapidTimer > 0) { power = `POWER: RAPID FIRE ${p.rapidTimer.toFixed(1)}s`; frac = p.rapidTimer / 12; }
     }
-    text(ctx, power, 520, 668, 15, PALETTE.yellow);
+    text(ctx, power, 520, 688, 15, PALETTE.yellow);
     ctx.fillStyle = '#241a4d';
-    ctx.fillRect(520, 676, 210, 8);
+    ctx.fillRect(520, 696, 180, 8);
     ctx.fillStyle = PALETTE.yellow;
-    ctx.fillRect(520, 676, 210 * Math.max(0, Math.min(1, frac)), 8);
+    ctx.fillRect(520, 696, 180 * Math.max(0, Math.min(1, frac)), 8);
+    // The comms segment takes the row's free segment, right-of-centre,
+    // before CREDIT 01. Placement is measured, not guessed: the segment
+    // starts 12 px after the POWER text actually ends, or 12 px before
+    // CREDIT 01 begins, whichever leaves it clear of both. The longest
+    // pairing (HULL CRITICAL beside POWER: NONE) overflows even that,
+    // so it falls back to compact segment metrics rather than ever
+    // covering a readout.
+    if (w.comms && w.mode === 'over') {
+      // Game over: the 688 baseline has no room for the segment at all
+      // (SIGNAL LOST… is the longest line, POWER: NONE the longest
+      // readout), so the segment rides inline at the LEFT of the
+      // strip's lower line — the line the microcopy already uses on
+      // the right — permanent, clear of every readout.
+      drawComms(30, 710, 705, 8, 1);
+    } else if (w.comms && commsAlpha > 0) {
+      const creditStart = 1240 - measure(ctx, 'CREDIT 01', 17, 2);
+      const powerEnd = 520 + measure(ctx, power, 15, 2);
+      let gap = 8, labelSp = 1;
+      let segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
+      let segX = Math.max(creditStart - 12 - segW, powerEnd + 12);
+      if (segX + segW > creditStart - 12) {
+        gap = 4; labelSp = 0;
+        segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
+        segX = powerEnd + 8;
+      }
+      ctx.save();
+      ctx.globalAlpha = commsAlpha;
+      drawComms(segX, 688, 694, gap, labelSp);
+      ctx.restore();
+    }
   }
-  text(ctx, 'CREDIT 01', 1240, 668, 17, PALETTE.yellow, 'right');
-  // ---- COMMS row: LT. NOVA's portrait + the radio line of the moment ----
-  if (w.comms) {
-    ctx.strokeStyle = 'rgba(61,75,255,0.55)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(30, 678, 500, 38, 6); ctx.stroke();
-    drawSprite(ctx, 'pilot', 54, 697, 34);
-    text(ctx, 'LT. NOVA', 82, 702, 13, PALETTE.yellow, 'left', 1);
-    text(ctx, w.comms, 176, 702, 13, '#e8ecff', 'left', 0);
-  }
-  text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', 1240, 702, 12, '#c3cbf5', 'right');
+  text(ctx, 'CREDIT 01', 1240, 688, 17, PALETTE.yellow, 'right');
+  text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', 1240, 710, 12, '#c3cbf5', 'right');
 }
 
 // Battlefield wrecks: dim husks of the fallen, drawn under everything
@@ -465,11 +520,11 @@ function overScreen(ctx, w) {
   // burning-wreckage horizon: an orange-red glow along the bottom of the
   // field, kept to the side fields so the centre column stays clean.
   for (const [gx, gw] of [[FIELD.left, 330], [926, 330]]) {
-    const g = ctx.createLinearGradient(0, 520, 0, 640);
+    const g = ctx.createLinearGradient(0, 520, 0, FIELD.bottom);
     g.addColorStop(0, 'rgba(255,90,30,0)');
     g.addColorStop(1, 'rgba(255,90,30,0.20)');
     ctx.fillStyle = g;
-    ctx.fillRect(gx, 520, gw, 120);
+    ctx.fillRect(gx, 520, gw, FIELD.bottom - 520);
   }
   // one large fading shockwave ring behind the score panel
   if (w.overRing) {
