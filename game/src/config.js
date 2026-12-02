@@ -33,6 +33,11 @@ export const SCORES = {
   stageClear: 1000,
 };
 
+// CHAIN: quick successive kills build a chain (cap x8). A kill scores
+// base × (1 + 0.5 × chainTier), where chainTier is the chain count built
+// up BEFORE that kill (0 when cold) — so a hot chain pays up to 5x base.
+export const CHAIN = { window: 2.5, cap: 8 };
+
 export const POWERUP_KINDS = ['RAPID', 'SPREAD', 'AEGIS', 'BOMB', 'LIFE', 'GEM'];
 export const POWERUP_SECONDS = { RAPID: 12, SPREAD: 14, AEGIS: 9999 };
 export const DROP_CHANCE = 0.16;

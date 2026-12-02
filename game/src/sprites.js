@@ -161,8 +161,8 @@ export function drawCarrier(ctx, x, y, w, hpFrac, t) {
   const h = w * 0.36;
   ctx.save();
   ctx.translate(x, y);
-  // hull
-  ctx.fillStyle = '#39406e';
+  // hull — bright gunmetal plates so the boss reads as the frame's star
+  ctx.fillStyle = '#4d57a0';
   ctx.strokeStyle = '#12142e';
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -175,8 +175,14 @@ export function drawCarrier(ctx, x, y, w, hpFrac, t) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  // bright hull plates + seams
+  ctx.fillStyle = '#6773c4';
+  ctx.fillRect(-w * 0.44, -h * 0.1, w * 0.2, h * 0.34);
+  ctx.fillRect(w * 0.24, -h * 0.1, w * 0.2, h * 0.34);
+  ctx.fillStyle = '#39406e';
+  ctx.fillRect(-w * 0.2, h * 0.02, w * 0.4, h * 0.3);
   // deck stripes
-  ctx.fillStyle = '#232850';
+  ctx.fillStyle = '#323a78';
   ctx.fillRect(-w * 0.36, -h * 0.34, w * 0.72, h * 0.16);
   // running lights
   for (let i = 0; i < 9; i++) {
@@ -184,26 +190,32 @@ export function drawCarrier(ctx, x, y, w, hpFrac, t) {
     ctx.fillStyle = Math.floor(t * 6 + i) % 2 ? '#ffe93d' : '#8a6d1f';
     ctx.fillRect(lx - 3, h * 0.28, 6, 6);
   }
-  // turret domes
+  // turret domes with long visible barrels pointing down at the player
   for (const tx of [-w * 0.27, w * 0.27]) {
-    ctx.fillStyle = '#59619c';
+    ctx.fillStyle = '#7984d6';
     ctx.beginPath();
     ctx.arc(tx, -h * 0.08, w * 0.055, Math.PI, 0);
     ctx.fill();
     ctx.fillStyle = '#12142e';
-    ctx.fillRect(tx - 3, -h * 0.08, 6, h * 0.3);
+    ctx.fillRect(tx - 4, -h * 0.08, 8, h * 0.46);
+    ctx.fillStyle = '#ff4757';
+    ctx.fillRect(tx - 5, h * 0.34, 10, 6); // hot muzzle tip
   }
-  // pulsing core — flashes faster as the hull fails
+  // pulsing core — glowing magenta heart, flashes faster as the hull fails
   const pulse = 0.6 + 0.4 * Math.sin(t * (4 + (1 - hpFrac) * 10));
   ctx.fillStyle = '#ff3df0';
+  ctx.globalAlpha = 0.22 * pulse;
+  ctx.beginPath();
+  ctx.arc(0, 0, w * 0.15, 0, Math.PI * 2);
+  ctx.fill();
   ctx.globalAlpha = pulse;
   ctx.beginPath();
-  ctx.arc(0, 0, w * 0.075, 0, Math.PI * 2);
+  ctx.arc(0, 0, w * 0.092, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(0, 0, w * 0.032, 0, Math.PI * 2);
+  ctx.arc(0, 0, w * 0.04, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

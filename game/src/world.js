@@ -2,10 +2,10 @@
 // collisions and scoring. Modes: title → banner → play → clear → banner …
 // and play → over when the last ship burns.
 
-import { FIELD, PLAYER, SCORES, STAGES, CARRIER, DROP_CHANCE, POWERUP_KINDS } from './config.js';
+import { FIELD, PLAYER, SCORES, STAGES, CARRIER, CHAIN, DROP_CHANCE, POWERUP_KINDS } from './config.js';
 import {
   makePlayer, makeDrone, makeDiver, makeWeaver, makeRock, makeCarrier,
-  makePlayerBullet, makeEnemyBullet, makeDrop, makePopup, explosion, HOSTILE_KINDS,
+  makePlayerBullet, makeEnemyBullet, makeDrop, makePopup, makeParticle, explosion, HOSTILE_KINDS,
 } from './entities.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -32,6 +32,14 @@ export class World {
     this.drops = [];
     this.player = makePlayer();
     this.flash = 0;
+    this.chain = 0;
+    this.chainTimer = 0;
+    this.maxChain = 0;
+    this.shipsLost = 0;
+    this.playSeconds = 0;
+    this.warningTimer = 0;
+    this.shotWarning = false;
+    this.hidePlayer = false;
     this.queue = { divers: 0, weavers: 0, rocks: 0 };
     this.spec = this.stageSpec(1);
     this.stage = 1;
@@ -48,6 +56,13 @@ export class World {
     this.kills = 0;
     this.stagesCleared = 0;
     this.playSeconds = 0;
+    this.chain = 0;
+    this.chainTimer = 0;
+    this.maxChain = 0;
+    this.shipsLost = 0;
+    this.warningTimer = 0;
+    this.shotWarning = false;
+    this.hidePlayer = false;
     this.player = makePlayer();
     this.startStage(1);
     this.sound.coin();
@@ -97,6 +112,7 @@ export class World {
     if (this.spec.boss) {
       this.carrier = makeCarrier(640, 168, CARRIER.hp);
       this.hostiles.push(this.carrier);
+      this.warningTimer = 2.6; // the red WARNING strip flashes as the boss arrives
     }
   }
 
@@ -115,7 +131,14 @@ export class World {
     this.kills++;
     const colours = { drone: '#ff3df0', diver: '#ff9a2e', weaver: '#59ff7a', rock: '#b8ab98', carrier: '#ff3df0' };
     explosion(this.particles, h.x, h.y, colours[h.kind] || '#ffffff', h.kind === 'carrier' ? 60 : 16);
-    const pts = SCORES[h.kind] || 100;
+    // CHAIN scoring: chainTier is the chain built BEFORE this kill (0 cold),
+    // so the kill pays base × (1 + 0.5 × chainTier); then the chain grows
+    // by one (cap x8) and its 2.5 s decay window restarts.
+    const base = SCORES[h.kind] || 100;
+    const pts = Math.round(base * (1 + 0.5 * this.chain));
+    this.chain = Math.min(CHAIN.cap, this.chain + 1);
+    this.chainTimer = CHAIN.window;
+    if (this.chain > this.maxChain) this.maxChain = this.chain;
     this.addScore(pts, h.x, h.y, `+${pts}`);
     if (h.kind === 'carrier') {
       this.sound.bigBoom();
@@ -140,6 +163,7 @@ export class World {
       return;
     }
     this.lives--;
+    this.shipsLost++;
     explosion(this.particles, p.x, p.y, '#2ee6ff', 30);
     this.sound.hurt();
     this.ebullets = [];
@@ -179,6 +203,12 @@ export class World {
 
   update(dt, input) {
     this.t += dt;
+    // Chain decay: let the window run out and the chain goes cold.
+    if (this.chainTimer > 0) {
+      this.chainTimer -= dt;
+      if (this.chainTimer <= 0) { this.chainTimer = 0; this.chain = 0; }
+    }
+    if (this.warningTimer > 0) this.warningTimer -= dt;
     for (const s of this.stars) {
       s.y += s.v * dt * (this.mode === 'play' ? 2.2 : 1);
       if (s.y > 724) { s.y = -4; s.x = Math.random() * 1280; }
@@ -254,6 +284,14 @@ export class World {
     p.x = clamp(p.x, FIELD.left + 18, FIELD.right - 18);
     p.y = clamp(p.y, 300, FIELD.bottom - 14);
     p.thrust = (p.thrust + dt * 14) % 2;
+    // Engine trail: a short ribbon of fading sparks behind the ship.
+    if (Math.random() < 0.75) {
+      const tp = makeParticle(p.x + (Math.random() - 0.5) * 8, p.y + 26, Math.random() < 0.5 ? '#ff9a2e' : '#2ee6ff', 30);
+      tp.vx = (Math.random() - 0.5) * 20;
+      tp.vy = 130 + Math.random() * 60;
+      tp.life = 0.32; tp.maxLife = 0.32; tp.r = 2;
+      this.particles.push(tp);
+    }
     if (p.shieldTimer > 0) p.shieldTimer -= dt;
     if (p.rapidTimer > 0) p.rapidTimer -= dt;
     if (p.spreadTimer > 0) p.spreadTimer -= dt;
@@ -371,7 +409,7 @@ export class World {
       if (b.dead) continue;
       for (const h of this.hostiles) {
         if (h.dead || !HOSTILE_KINDS.has(h.kind)) continue;
-        const rr = h.kind === 'carrier' ? 118 : h.r;
+        const rr = h.kind === 'carrier' ? 150 : h.r;
         if (Math.hypot(b.x - h.x, b.y - h.y) < rr + b.r) {
           b.dead = true;
           h.hp--;
