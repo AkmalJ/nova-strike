@@ -124,6 +124,19 @@ function hud(ctx, world) {
   // ---- top bar ----
   ctx.fillStyle = 'rgba(8,10,28,0.92)';
   ctx.fillRect(0, 0, VIEW_W, 64);
+  if (w.mode !== 'title' && w.mode !== 'over') {
+    // v15: in play the header sits on a cabinet PLATE, edged the way
+    // the title screen's panels are — a lit inner line just above the
+    // divider, the same dark-cut-with-a-lit-edge the carrier's hull
+    // seams use (v14). The plate's other three sides are the screen's
+    // own edges; this line is its one free border. The bottom strip
+    // needs no matching change: it already reads as a plate (the same
+    // dark fill at 0.94 under its own panelEdge divider). Title and
+    // game over keep the plain bar — those screens are not touched
+    // this round.
+    ctx.fillStyle = 'rgba(141,155,255,0.30)';
+    ctx.fillRect(0, 61, VIEW_W, 2);
+  }
   ctx.fillStyle = PALETTE.panelEdge;
   ctx.fillRect(0, 64, VIEW_W, 3);
   text(ctx, '1UP', 42, 24, 16, PALETTE.yellow);
@@ -312,6 +325,46 @@ function hud(ctx, world) {
   const creditX = w.mode === 'over' ? 1251 : 1240;
   text(ctx, 'CREDIT 01', creditX, 688, 17, PALETTE.yellow, 'right');
   text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', creditX, 710, 12, '#c3cbf5', 'right');
+}
+
+// v15: the cabinet's field frame. The title screen is all furniture —
+// a lit marquee, bordered panels, a footer — while the playfield used
+// to be bare void between two divider lines, and the eye felt the
+// drop. This frame gives the field the same cabinet language: a quiet
+// panelEdge rule just inside the field edges, L-brackets and rivet
+// dots at the corners (the marquee/gantry hardware family). It is
+// drawn UNDER everything that flies, on purpose: the outermost band
+// of the field is live territory — world.js clamps the player's centre
+// to [FIELD.left+18, FIELD.right-18] x [300, FIELD.bottom-14] and the
+// 56 px sprite overhangs those lines on every side (ink reaches x=14
+// and y=674 at the extremes), player bullets live until y<60 and
+// enemy orbs until y>700, so gameplay pixels cross the frame's band
+// on all four sides. Decoration never occludes a hostile, a bullet, a
+// chip or the ship: entities simply draw over the line.
+function fieldFrame(ctx) {
+  const x0 = FIELD.left + 2, y0 = FIELD.top + 2;
+  const x1 = FIELD.right - 2, y1 = FIELD.bottom - 2;
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = PALETTE.panelEdge;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 3;
+  const L = 26;
+  ctx.beginPath();
+  for (const [cx, cy, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+    ctx.moveTo(cx + dx * L, cy);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx, cy + dy * L);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = PALETTE.yellow;
+  for (const [cx, cy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+    ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 // Battlefield wrecks: dim husks of the fallen, drawn under everything
@@ -675,6 +728,11 @@ function overScreen(ctx, w) {
 
 export function drawGame(ctx, w) {
   starfield(ctx, w);
+  // v15: the field frame belongs to the screens that share the field —
+  // play, and the banner/clear states flown over it. It is laid down
+  // before a single entity so nothing that flies is ever behind it
+  // (see fieldFrame). Title and game over are not touched this round.
+  if (w.mode === 'play' || w.mode === 'banner' || w.mode === 'clear') fieldFrame(ctx);
   drawEntities(ctx, w);
   drawPlayer(ctx, w);
   // DANGER state: last ship — a red pulse closes in at the field edges.
