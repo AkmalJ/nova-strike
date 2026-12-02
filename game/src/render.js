@@ -588,7 +588,15 @@ function overScreen(ctx, w) {
     text(ctx, fmtScore(s.score), 745, y, 20, s.you ? PALETTE.yellow : PALETTE.white, 'right');
     if (s.you) text(ctx, 'NEW!', 770, y, 18, PALETTE.green);
   });
-  text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 600 - DY, 36, PALETTE.cyan, 'center');
+  // v11: CONTINUE? is centred vertically in the gap it lives in. At
+  // its old baseline (600) the line hugged the panels — measured on
+  // the canvas bitmap: panels' bottom border ink ends y=560, the
+  // strip's top edge starts y=664, and the text ink sat at 574–599,
+  // leaving 13 empty px above it against 64 below. Baseline 626 puts
+  // the ink at 600–625: 39 px above, 38 below, ink centre 612.5
+  // against the gap centre 612. Only this line moves; every other
+  // element of the composition keeps its v10 coordinate.
+  text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 626 - DY, 36, PALETTE.cyan, 'center');
   // The composition ends here (v10): PRESS ENTER TO PLAY AGAIN has
   // moved down into the centre zone of the bottom footer (drawn by
   // hud), on this same x=640 axis directly below the CONTINUE? prompt
