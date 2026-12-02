@@ -242,12 +242,85 @@ export function drawCarrier(ctx, x, y, w, hpFrac, t) {
   // deck stripes
   ctx.fillStyle = '#323a78';
   ctx.fillRect(-w * 0.36, -h * 0.34, w * 0.72, h * 0.16);
+  // ---- hull surface detail: seams, rivets, vents, stencil marking ----
+  // Clipped to the hull silhouette so every line lands on steel; drawn
+  // over the base plates, under the lights, turrets and core.
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -h * 0.18);
+  ctx.lineTo(-w * 0.34, -h / 2);
+  ctx.lineTo(w * 0.34, -h / 2);
+  ctx.lineTo(w / 2, -h * 0.18);
+  ctx.lineTo(w * 0.4, h / 2);
+  ctx.lineTo(-w * 0.4, h / 2);
+  ctx.closePath();
+  ctx.clip();
+  // plate tint variation — no two hull plates catch the light alike
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(-w * 0.5, -h * 0.2, w * 0.16, h * 0.7);
+  ctx.fillStyle = 'rgba(6,8,24,0.16)';
+  ctx.fillRect(w * 0.17, -h * 0.05, w * 0.33, h * 0.55);
+  ctx.fillRect(-w * 0.17, h * 0.32, w * 0.34, h * 0.18);
+  // panel seams: a dark cut line with a lit edge just past it
+  ctx.lineWidth = 2;
+  for (const sx of [-0.34, -0.17, 0.17, 0.34]) {
+    ctx.strokeStyle = 'rgba(14,16,40,0.6)';
+    ctx.beginPath(); ctx.moveTo(w * sx, -h / 2); ctx.lineTo(w * sx, h / 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,200,250,0.2)';
+    ctx.beginPath(); ctx.moveTo(w * sx + 2, -h / 2); ctx.lineTo(w * sx + 2, h / 2); ctx.stroke();
+  }
+  for (const sy of [-0.17, 0.02, 0.33]) {
+    ctx.strokeStyle = 'rgba(14,16,40,0.6)';
+    ctx.beginPath(); ctx.moveTo(-w / 2, h * sy); ctx.lineTo(w / 2, h * sy); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,200,250,0.2)';
+    ctx.beginPath(); ctx.moveTo(-w / 2, h * sy + 2); ctx.lineTo(w / 2, h * sy + 2); ctx.stroke();
+  }
+  // rivet rows beaded along the horizontal seams
+  ctx.fillStyle = 'rgba(226,232,255,0.4)';
+  for (const sy of [0.02, 0.33]) {
+    for (let rx = -w * 0.44; rx <= w * 0.44; rx += w * 0.04) {
+      ctx.fillRect(rx - 1, h * sy - 5, 2, 2);
+    }
+  }
+  // vent grille low on the centre plate
+  ctx.fillStyle = 'rgba(8,10,28,0.55)';
+  for (let i = 0; i < 6; i++) ctx.fillRect(-w * 0.055 + i * w * 0.022, h * 0.1, w * 0.011, h * 0.15);
+  // hull marking stencilled on the centre plate's starboard side
+  ctx.font = '900 14px "Arial Black", "Segoe UI", Arial, sans-serif';
+  try { ctx.letterSpacing = '1px'; } catch { /* older canvas */ }
+  ctx.fillStyle = 'rgba(226,232,255,0.55)';
+  ctx.fillText('SC-05', w * 0.095, h * 0.235);
+  ctx.fillRect(w * 0.095, h * 0.27, w * 0.115, 3);
+  ctx.restore();
   // running lights
   for (let i = 0; i < 9; i++) {
     const lx = -w * 0.4 + (i * w * 0.8) / 8;
     ctx.fillStyle = Math.floor(t * 6 + i) % 2 ? '#ffe93d' : '#8a6d1f';
     ctx.fillRect(lx - 3, h * 0.28, 6, 6);
   }
+  // navigation lights: port red, starboard green, spine strobe — real
+  // blink phases off the same clock that runs everything else. Lit most
+  // of each cycle, with a dim fixture dot while dark.
+  const navOn = (t % 1.2) < 0.85;
+  const strobeP = t % 1.8;
+  const strobeOn = strobeP < 0.06 || (strobeP > 0.14 && strobeP < 0.2);
+  const navLight = (lx, ly, colour, on) => {
+    if (on) {
+      ctx.fillStyle = colour;
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillRect(lx - 3, ly - 3, 6, 6);
+    } else {
+      ctx.fillStyle = colour;
+      ctx.globalAlpha = 0.3;
+      ctx.fillRect(lx - 2, ly - 2, 4, 4);
+      ctx.globalAlpha = 1;
+    }
+  };
+  navLight(-w * 0.465, -h * 0.13, '#ff4757', navOn);
+  navLight(w * 0.465, -h * 0.13, '#59ff7a', navOn);
+  navLight(0, -h * 0.46, '#ffffff', strobeOn);
   // turret domes with long visible barrels pointing down at the player
   for (const tx of [-w * 0.27, w * 0.27]) {
     ctx.fillStyle = '#7984d6';

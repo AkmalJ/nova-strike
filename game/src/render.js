@@ -81,20 +81,41 @@ function starfield(ctx, world) {
     ctx.beginPath(); ctx.ellipse(1136, 152, 86, 20, -0.32, 0, Math.PI * 2); ctx.stroke();
   }
   if (world.scenery === 'station') {
-    // docking-station pylons flanking the boss arena, faint silhouettes
+    // docking-station pylons flanking the boss arena: two gantry masts
+    // standing clear of the frame edges (128 px in on both sides), each
+    // with a top and mid docking arm reaching toward the arena, a lit
+    // strip down the mast and a blinking beacon on its head. Purely
+    // scenic — nothing collides with them.
     ctx.fillStyle = 'rgba(72,84,150,0.28)';
-    ctx.fillRect(70, 182, 26, 148);
-    ctx.fillRect(70, 182, 122, 14);
-    ctx.fillRect(1184, 182, 26, 148);
-    ctx.fillRect(1088, 182, 122, 14);
+    // left gantry
+    ctx.fillRect(128, 170, 26, 6);
+    ctx.fillRect(128, 176, 26, 160);
+    ctx.fillRect(128, 176, 124, 14);
+    ctx.fillRect(128, 262, 88, 12);
+    // right gantry
+    ctx.fillRect(1126, 170, 26, 6);
+    ctx.fillRect(1126, 176, 26, 160);
+    ctx.fillRect(1028, 176, 124, 14);
+    ctx.fillRect(1064, 262, 88, 12);
+    // lit strips down each mast
     ctx.fillStyle = 'rgba(255,233,61,0.35)';
     for (let i = 0; i < 4; i++) {
-      ctx.fillRect(78, 214 + i * 30, 5, 5);
-      ctx.fillRect(1192, 214 + i * 30, 5, 5);
+      ctx.fillRect(134, 206 + i * 30, 5, 5);
+      ctx.fillRect(1141, 206 + i * 30, 5, 5);
     }
-    ctx.fillStyle = 'rgba(255,71,87,0.5)';
-    ctx.fillRect(81, 168, 4, 4);
-    ctx.fillRect(1195, 168, 4, 4);
+    // beacons on the mast heads, blinking on the world clock
+    const beaconOn = (world.t % 1.2) < 0.85;
+    for (const bx of [139, 1137]) {
+      if (beaconOn) {
+        ctx.fillStyle = 'rgba(255,71,87,0.22)';
+        ctx.fillRect(bx - 6, 156, 16, 16);
+        ctx.fillStyle = 'rgba(255,71,87,0.95)';
+        ctx.fillRect(bx, 162, 4, 4);
+      } else {
+        ctx.fillStyle = 'rgba(255,71,87,0.25)';
+        ctx.fillRect(bx, 162, 4, 4);
+      }
+    }
   }
 }
 
