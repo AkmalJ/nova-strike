@@ -98,21 +98,21 @@ function hud(ctx, world) {
   text(ctx, fmtScore(w.score), 40, 56, 32, PALETTE.white);
   if (w.mode === 'title') {
     text(ctx, 'ATTRACT MODE', 640, 42, 30, PALETTE.cyan, 'center');
+  } else if (w.mode === 'over') {
+    // game over: the header stays clean — 1UP and HI-SCORE only, centre
+    // empty. The stage reached is told exactly once on this screen, by
+    // the MISSION LOG panel below.
   } else {
     text(ctx, `STAGE ${w.stage || 1}`, 640, 40, 28, PALETTE.cyan, 'center');
-    if (w.mode === 'over') {
-      text(ctx, `STAGE REACHED ${w.stage || 1}`, 640, 59, 15, '#c3cbf5', 'center');
-    } else {
-      const chain = w.chain || 0;
-      const left = Math.max(0, w.hostilesLeft ? w.hostilesLeft() : 0);
-      text(ctx, `HOSTILES LEFT ${left} · CHAIN x${chain}`, 640, 57, 15, chain > 0 ? PALETTE.yellow : '#c3cbf5', 'center');
-      // chain decay bar: drains over the 2.5 s window, refills on each kill
-      ctx.fillStyle = '#241a4d';
-      ctx.fillRect(570, 60, 140, 3);
-      if (chain > 0) {
-        ctx.fillStyle = PALETTE.yellow;
-        ctx.fillRect(570, 60, 140 * Math.max(0, Math.min(1, (w.chainTimer || 0) / CHAIN.window)), 3);
-      }
+    const chain = w.chain || 0;
+    const left = Math.max(0, w.hostilesLeft ? w.hostilesLeft() : 0);
+    text(ctx, `HOSTILES LEFT ${left} · CHAIN x${chain}`, 640, 57, 15, chain > 0 ? PALETTE.yellow : '#c3cbf5', 'center');
+    // chain decay bar: drains over the 2.5 s window, refills on each kill
+    ctx.fillStyle = '#241a4d';
+    ctx.fillRect(570, 60, 140, 3);
+    if (chain > 0) {
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.fillRect(570, 60, 140 * Math.max(0, Math.min(1, (w.chainTimer || 0) / CHAIN.window)), 3);
     }
   }
   const hi = Math.max(HI_SCORES[0].score, w.score);
@@ -163,34 +163,43 @@ function hud(ctx, world) {
   ctx.fillRect(0, 640, VIEW_W, 80);
   ctx.fillStyle = PALETTE.panelEdge;
   ctx.fillRect(0, 640, VIEW_W, 3);
-  text(ctx, 'LIVES', 40, 668, 15, PALETTE.cyan);
-  const ships = Math.max(0, w.lives ?? 3);
-  for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 674, 26);
-  // DANGER: last ship standing — the cabinet says so, in red, by the lives.
-  if (w.mode === 'play' && (w.lives ?? 3) <= 1 && Math.floor(w.t * 2.4) % 2 === 0) {
-    text(ctx, 'DANGER', 196, 668, 15, PALETTE.red);
-  }
-  text(ctx, 'BOMBS', 330, 668, 15, PALETTE.orange);
-  for (let i = 0; i < Math.max(0, w.bombs ?? 2); i++) {
-    ctx.fillStyle = PALETTE.orange;
-    ctx.beginPath(); ctx.arc(412 + i * 26, 676, 8, 0, Math.PI * 2); ctx.fill();
+  if (w.mode === 'title') {
+    // attract mode: no in-game state on the strip — the cabinet just
+    // blinks its start prompt in the centre zone (same 1.6 Hz beat as
+    // the marquee's INSERT COIN, so the two blink together).
+    if (Math.floor(w.t * 1.6) % 2 === 0) {
+      text(ctx, 'PRESS ENTER — START', 640, 668, 19, PALETTE.yellow, 'center');
+    }
+  } else {
+    text(ctx, 'LIVES', 40, 668, 15, PALETTE.cyan);
+    const ships = Math.max(0, w.lives ?? 3);
+    for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 674, 26);
+    // DANGER: last ship standing — the cabinet says so, in red, by the lives.
+    if (w.mode === 'play' && (w.lives ?? 3) <= 1 && Math.floor(w.t * 2.4) % 2 === 0) {
+      text(ctx, 'DANGER', 196, 668, 15, PALETTE.red);
+    }
+    text(ctx, 'BOMBS', 330, 668, 15, PALETTE.orange);
+    for (let i = 0; i < Math.max(0, w.bombs ?? 2); i++) {
+      ctx.fillStyle = PALETTE.orange;
+      ctx.beginPath(); ctx.arc(412 + i * 26, 676, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.fillRect(410 + i * 26, 664, 4, 5);
+    }
+    // active power readout, always captioned
+    const p = w.player;
+    let power = 'POWER: NONE — GRAB A CHIP!';
+    let frac = 0;
+    if (p) {
+      if (p.aegis) { power = 'POWER: AEGIS SHIELD ON'; frac = 1; }
+      else if (p.spreadTimer > 0) { power = `POWER: SPREAD SHOT ${p.spreadTimer.toFixed(1)}s`; frac = p.spreadTimer / 14; }
+      else if (p.rapidTimer > 0) { power = `POWER: RAPID FIRE ${p.rapidTimer.toFixed(1)}s`; frac = p.rapidTimer / 12; }
+    }
+    text(ctx, power, 520, 668, 15, PALETTE.yellow);
+    ctx.fillStyle = '#241a4d';
+    ctx.fillRect(520, 676, 210, 8);
     ctx.fillStyle = PALETTE.yellow;
-    ctx.fillRect(410 + i * 26, 664, 4, 5);
+    ctx.fillRect(520, 676, 210 * Math.max(0, Math.min(1, frac)), 8);
   }
-  // active power readout, always captioned
-  const p = w.player;
-  let power = 'POWER: NONE — GRAB A CHIP!';
-  let frac = 0;
-  if (p) {
-    if (p.aegis) { power = 'POWER: AEGIS SHIELD ON'; frac = 1; }
-    else if (p.spreadTimer > 0) { power = `POWER: SPREAD SHOT ${p.spreadTimer.toFixed(1)}s`; frac = p.spreadTimer / 14; }
-    else if (p.rapidTimer > 0) { power = `POWER: RAPID FIRE ${p.rapidTimer.toFixed(1)}s`; frac = p.rapidTimer / 12; }
-  }
-  text(ctx, power, 520, 668, 15, PALETTE.yellow);
-  ctx.fillStyle = '#241a4d';
-  ctx.fillRect(520, 676, 210, 8);
-  ctx.fillStyle = PALETTE.yellow;
-  ctx.fillRect(520, 676, 210 * Math.max(0, Math.min(1, frac)), 8);
   text(ctx, 'CREDIT 01', 1240, 668, 17, PALETTE.yellow, 'right');
   // ---- COMMS row: LT. NOVA's portrait + the radio line of the moment ----
   if (w.comms) {
