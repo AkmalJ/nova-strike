@@ -179,9 +179,9 @@ function hud(ctx, world) {
   // Permanent on the title screen. During play it is transient:
   // world.say() posts a line, the segment fades in, holds fully visible
   // for COMMS.holdSeconds, then fades out; the rest of the time the
-  // segment is simply empty strip. On game over the strip draws no
-  // segment at all (v9): the pilot's farewell belongs to the results
-  // composition, drawn by overScreen under the continue prompt.
+  // segment is simply empty strip. On game over (v10) the segment is
+  // permanent again, at the left of a three-zone footer — see the
+  // 'over' branch below.
   const msgW = w.comms ? measure(ctx, w.comms, 13, 0) : 0;
   let commsAlpha = 1;
   if (w.mode !== 'title' && w.mode !== 'over') {
@@ -207,12 +207,26 @@ function hud(ctx, world) {
       text(ctx, 'PRESS ENTER — START', 640, 688, 19, PALETTE.yellow, 'center');
     }
   } else if (w.mode === 'over') {
-    // game over: the strip is clean (v9) — no gameplay readouts, no
-    // comms segment. A results screen carries no in-game state: LIVES
-    // with no ships left, unusable BOMBS and the pilot's line all read
-    // as dead furniture here (three strip placements, v6–v8, failed on
-    // exactly that). Only the cabinet furniture after this branch —
-    // CREDIT 01 and the mute line — stays, as on every screen.
+    // game over: the strip is a THREE-ZONE FOOTER (v10), mirroring the
+    // title screen's — the pilot's segment permanent at the left, the
+    // continue prompt blinking in the centre (same 1.6 Hz beat as the
+    // marquee and the title prompt), CREDIT 01 at the right (drawn
+    // after this branch, as on every screen). No gameplay readouts
+    // return: LIVES with no ships left, unusable BOMBS and POWER are
+    // in-game state, and a results screen carries none (v7). The v9
+    // experiment — a bare strip, the farewell exiled into the centre
+    // composition — read even weirder; a footer is furniture, not
+    // state, and furniture is what this row now carries. The footer
+    // is SYMMETRICAL (Akmal's hard requirement): mirrored margins —
+    // the left segment's ink starts at x=33, so the right zone's ink
+    // ends at 1280−33 (see creditX below) — the prompt dead-centre on
+    // x=640, and one optical line: the portrait here centres at 684,
+    // on the text zones' ink centre (~682), not on the row centre
+    // the title's segment uses.
+    if (w.comms) drawComms(30, 688, 684, 8, 1);
+    if (Math.floor(w.t * 1.6) % 2 === 0) {
+      text(ctx, 'PRESS ENTER TO PLAY AGAIN', 640, 688, 19, PALETTE.yellow, 'center');
+    }
   } else {
     text(ctx, 'LIVES', 40, 688, 15, PALETTE.cyan);
     const ships = Math.max(0, w.lives ?? 3);
@@ -269,8 +283,14 @@ function hud(ctx, world) {
       ctx.restore();
     }
   }
-  text(ctx, 'CREDIT 01', 1240, 688, 17, PALETTE.yellow, 'right');
-  text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', 1240, 710, 12, '#c3cbf5', 'right');
+  // The right edge of the strip's right zone. On the game-over footer
+  // the margins mirror (v10 symmetry): the left segment's ink starts
+  // at x=33, so CREDIT's ink must end at 1280−33=1247 — the
+  // right-align anchor sits 4 px past the ink, hence 1251 on 'over',
+  // 1240 on every other screen.
+  const creditX = w.mode === 'over' ? 1251 : 1240;
+  text(ctx, 'CREDIT 01', creditX, 688, 17, PALETTE.yellow, 'right');
+  text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', creditX, 710, 12, '#c3cbf5', 'right');
 }
 
 // Battlefield wrecks: dim husks of the fallen, drawn under everything
@@ -522,15 +542,15 @@ function clearScreen(ctx, w) {
 function overScreen(ctx, w) {
   ctx.fillStyle = 'rgba(4,2,10,0.78)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  // The whole centre composition rides 12 px higher than its original
-  // layout (v9): the pilot's farewell line below needs a full-size slot
-  // between PRESS ENTER and the strip, and that band is only 34 px —
-  // too tight for a 28 px portrait without crowding either neighbour.
-  // Every element of the composition (title, score, panels, ring,
-  // continue prompt) translates by the same DY, so every internal gap
-  // is exactly the one it always was; only the scenery (overlay, the
-  // horizon glow, the header, the strip) stays where it lives.
-  const DY = 12;
+  // The centre composition sits at its original geometry (DY = 0, the
+  // v1–v8 layout). The v9 farewell slot under PRESS ENTER pushed the
+  // whole composition up 12 px to make room in the 34 px band above
+  // the strip; v10 moves the pilot's line back into the bottom footer
+  // and PRESS ENTER down into the footer's centre zone, so nothing
+  // below CONTINUE? needs the room any more and the composition
+  // settles back — every element at its original coordinate, every
+  // internal gap exactly the one it always was.
+  const DY = 0;
   // burning-wreckage horizon: an orange-red glow along the bottom of the
   // field, kept to the side fields so the centre column stays clean.
   for (const [gx, gw] of [[FIELD.left, 330], [926, 330]]) {
@@ -569,24 +589,11 @@ function overScreen(ctx, w) {
     if (s.you) text(ctx, 'NEW!', 770, y, 18, PALETTE.green);
   });
   text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 600 - DY, 36, PALETTE.cyan, 'center');
-  text(ctx, 'PRESS ENTER TO PLAY AGAIN', 640, 630 - DY, 19, PALETTE.white, 'center');
-  // ---- the pilot's farewell, centred in the composition (v9) ----
-  // LT. NOVA's last transmission is part of the results, not of the
-  // bottom strip: portrait, name and line as one group on the centre
-  // axis, directly under the continue prompt it answers to. Same
-  // segment metrics as the strip's comms (28 px portrait, 13 px line,
-  // permanent on this screen) — the group is centred on x=640 and sits
-  // in the band the DY shift opened: portrait spans y 627..655, clear
-  // of PRESS ENTER's ink above and of the strip's top edge (664).
-  if (w.comms) {
-    const gap = 8, labelSp = 1;
-    const lw = measure(ctx, 'LT. NOVA', 13, labelSp);
-    const segW = 28 + gap + lw + gap + measure(ctx, w.comms, 13, 0);
-    const fx = (VIEW_W - segW) / 2;
-    drawSprite(ctx, 'pilot', fx + 14, 641, 28);
-    text(ctx, 'LT. NOVA', fx + 28 + gap, 635, 13, PALETTE.yellow, 'left', labelSp);
-    text(ctx, w.comms, fx + 28 + gap + lw + gap, 635, 13, '#e8ecff', 'left', 0);
-  }
+  // The composition ends here (v10): PRESS ENTER TO PLAY AGAIN has
+  // moved down into the centre zone of the bottom footer (drawn by
+  // hud), on this same x=640 axis directly below the CONTINUE? prompt
+  // it answers to — nothing between them but the strip's top edge.
+  // The pilot's farewell went with it, into the footer's left zone.
   // ---- side panels flanking the table, same cabinet panel family ----
   // LEFT: the run's mission log, every row from real tracked state.
   panel(ctx, 70, 344 - DY, 300, 216, 'MISSION LOG', PALETTE.cyan);
