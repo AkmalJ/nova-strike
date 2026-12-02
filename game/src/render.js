@@ -176,10 +176,12 @@ function hud(ctx, world) {
   ctx.fillRect(0, 664, VIEW_W, 3);
   // ---- LT. NOVA comms segment: portrait + name + radio line, inline in
   // the strip row on the readouts' baseline — no box, no second row.
-  // Permanent on the title and game-over screens. During play it is
-  // transient: world.say() posts a line, the segment fades in, holds
-  // fully visible for COMMS.holdSeconds, then fades out; the rest of
-  // the time the segment is simply empty strip.
+  // Permanent on the title screen. During play it is transient:
+  // world.say() posts a line, the segment fades in, holds fully visible
+  // for COMMS.holdSeconds, then fades out; the rest of the time the
+  // segment is simply empty strip. On game over the strip draws no
+  // segment at all (v9): the pilot's farewell belongs to the results
+  // composition, drawn by overScreen under the continue prompt.
   const msgW = w.comms ? measure(ctx, w.comms, 13, 0) : 0;
   let commsAlpha = 1;
   if (w.mode !== 'title' && w.mode !== 'over') {
@@ -204,6 +206,13 @@ function hud(ctx, world) {
     if (Math.floor(w.t * 1.6) % 2 === 0) {
       text(ctx, 'PRESS ENTER — START', 640, 688, 19, PALETTE.yellow, 'center');
     }
+  } else if (w.mode === 'over') {
+    // game over: the strip is clean (v9) — no gameplay readouts, no
+    // comms segment. A results screen carries no in-game state: LIVES
+    // with no ships left, unusable BOMBS and the pilot's line all read
+    // as dead furniture here (three strip placements, v6–v8, failed on
+    // exactly that). Only the cabinet furniture after this branch —
+    // CREDIT 01 and the mute line — stays, as on every screen.
   } else {
     text(ctx, 'LIVES', 40, 688, 15, PALETTE.cyan);
     const ships = Math.max(0, w.lives ?? 3);
@@ -219,11 +228,9 @@ function hud(ctx, world) {
       ctx.fillStyle = PALETTE.yellow;
       ctx.fillRect(410 + i * 26, 684, 4, 5);
     }
-    // active power readout, always captioned — except on game over,
-    // where no game is running: "POWER: NONE — GRAB A CHIP!" would be
-    // leaked in-game state on a results screen (the same defect class
-    // the title lost in v5), and the comms segment rides in the space
-    // it frees instead.
+    // active power readout, always captioned. (Game over never reaches
+    // this branch: a results screen carries no in-game state — the same
+    // defect class the title lost in v5 and the game-over strip in v7.)
     const p = w.player;
     let power = 'POWER: NONE — GRAB A CHIP!';
     let frac = 0;
@@ -232,53 +239,29 @@ function hud(ctx, world) {
       else if (p.spreadTimer > 0) { power = `POWER: SPREAD SHOT ${p.spreadTimer.toFixed(1)}s`; frac = p.spreadTimer / 14; }
       else if (p.rapidTimer > 0) { power = `POWER: RAPID FIRE ${p.rapidTimer.toFixed(1)}s`; frac = p.rapidTimer / 12; }
     }
-    if (w.mode !== 'over') {
-      text(ctx, power, 520, 688, 15, PALETTE.yellow);
-      ctx.fillStyle = '#241a4d';
-      ctx.fillRect(520, 696, 180, 8);
-      ctx.fillStyle = PALETTE.yellow;
-      ctx.fillRect(520, 696, 180 * Math.max(0, Math.min(1, frac)), 8);
-    }
+    text(ctx, power, 520, 688, 15, PALETTE.yellow);
+    ctx.fillStyle = '#241a4d';
+    ctx.fillRect(520, 696, 180, 8);
+    ctx.fillStyle = PALETTE.yellow;
+    ctx.fillRect(520, 696, 180 * Math.max(0, Math.min(1, frac)), 8);
     // The comms segment takes the row's free segment. In play it rides
     // right-of-centre, before CREDIT 01: placement is measured, not
     // guessed — the segment starts 12 px after the readout to its left
     // actually ends, or ends 12 px before CREDIT 01 begins, whichever
-    // leaves it clear of both. In play the left neighbour is the POWER
-    // text. The longest pairing (HULL CRITICAL beside POWER: NONE)
-    // overflows even that, so it falls back to compact segment metrics
-    // rather than ever covering a readout.
-    // On game over POWER is gone, the row's middle is empty, and that
-    // same right anchor reads as the segment pushed off to the side —
-    // so on 'over' the segment is CENTRED in the measured free span
-    // between the BOMBS cluster and CREDIT 01, never closer than 24 px
-    // to either neighbour; if a live bomb count ever makes that
-    // impossible, compact metrics get one try, and failing that the
-    // segment centres on the whole strip instead.
+    // leaves it clear of both. The left neighbour is the POWER text.
+    // The longest pairing (HULL CRITICAL beside POWER: NONE) overflows
+    // even that, so it falls back to compact segment metrics rather
+    // than ever covering a readout.
     if (w.comms && commsAlpha > 0) {
       const creditStart = 1240 - measure(ctx, 'CREDIT 01', 17, 2);
-      const nb = Math.max(0, w.bombs ?? 2);
-      const bombsEnd = nb > 0 ? 412 + (nb - 1) * 26 + 8 : 330 + measure(ctx, 'BOMBS', 15, 2);
-      const leftEnd = w.mode === 'over' ? bombsEnd : 520 + measure(ctx, power, 15, 2);
+      const leftEnd = 520 + measure(ctx, power, 15, 2);
       let gap = 8, labelSp = 1;
       let segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-      let segX;
-      if (w.mode === 'over') {
-        segX = (leftEnd + creditStart - segW) / 2;
-        if (segX < leftEnd + 24 || segX + segW > creditStart - 24) {
-          gap = 4; labelSp = 0;
-          segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-          segX = (leftEnd + creditStart - segW) / 2;
-          if (segX < leftEnd + 24 || segX + segW > creditStart - 24) {
-            segX = (VIEW_W - segW) / 2;
-          }
-        }
-      } else {
-        segX = Math.max(creditStart - 12 - segW, leftEnd + 12);
-        if (segX + segW > creditStart - 12) {
-          gap = 4; labelSp = 0;
-          segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-          segX = leftEnd + 8;
-        }
+      let segX = Math.max(creditStart - 12 - segW, leftEnd + 12);
+      if (segX + segW > creditStart - 12) {
+        gap = 4; labelSp = 0;
+        segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
+        segX = leftEnd + 8;
       }
       ctx.save();
       ctx.globalAlpha = commsAlpha;
@@ -539,6 +522,15 @@ function clearScreen(ctx, w) {
 function overScreen(ctx, w) {
   ctx.fillStyle = 'rgba(4,2,10,0.78)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // The whole centre composition rides 12 px higher than its original
+  // layout (v9): the pilot's farewell line below needs a full-size slot
+  // between PRESS ENTER and the strip, and that band is only 34 px —
+  // too tight for a 28 px portrait without crowding either neighbour.
+  // Every element of the composition (title, score, panels, ring,
+  // continue prompt) translates by the same DY, so every internal gap
+  // is exactly the one it always was; only the scenery (overlay, the
+  // horizon glow, the header, the strip) stays where it lives.
+  const DY = 12;
   // burning-wreckage horizon: an orange-red glow along the bottom of the
   // field, kept to the side fields so the centre column stays clean.
   for (const [gx, gw] of [[FIELD.left, 330], [926, 330]]) {
@@ -553,21 +545,21 @@ function overScreen(ctx, w) {
     ctx.strokeStyle = PALETTE.magenta;
     ctx.globalAlpha = 0.22;
     ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(640, 452, 252, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(640, 452 - DY, 252, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  text(ctx, 'GAME OVER', 640, 190, 88, PALETTE.red, 'center', 6);
-  text(ctx, 'FINAL SCORE', 640, 248, 22, '#c3cbf5', 'center');
-  text(ctx, fmtScore(w.finalScore ?? w.score), 640, 302, 54, PALETTE.yellow, 'center');
+  text(ctx, 'GAME OVER', 640, 190 - DY, 88, PALETTE.red, 'center', 6);
+  text(ctx, 'FINAL SCORE', 640, 248 - DY, 22, '#c3cbf5', 'center');
+  text(ctx, fmtScore(w.finalScore ?? w.score), 640, 302 - DY, 54, PALETTE.yellow, 'center');
   const mins = Math.floor((w.playSeconds || 0) / 60);
   const secs = String(Math.floor((w.playSeconds || 0) % 60)).padStart(2, '0');
-  text(ctx, `SHIPS LOST ${w.shipsLost || 0} · TIME ${mins}:${secs} · MAX CHAIN x${w.maxChain || 0}`, 640, 330, 16, PALETTE.yellow, 'center');
+  text(ctx, `SHIPS LOST ${w.shipsLost || 0} · TIME ${mins}:${secs} · MAX CHAIN x${w.maxChain || 0}`, 640, 330 - DY, 16, PALETTE.yellow, 'center');
   // score table with the player's fresh entry on top
   const entries = [{ name: 'YOU', score: w.finalScore ?? w.score, you: true },
     ...HI_SCORES.map((s) => ({ ...s, you: false }))].sort((a, b) => b.score - a.score).slice(0, 5);
-  panel(ctx, 415, 344, 450, 216, 'HI-SCORE TABLE', PALETTE.magenta);
+  panel(ctx, 415, 344 - DY, 450, 216, 'HI-SCORE TABLE', PALETTE.magenta);
   entries.forEach((s, i) => {
-    const y = 406 + i * 32;
+    const y = 406 - DY + i * 32;
     if (s.you) {
       ctx.fillStyle = 'rgba(255,233,61,0.16)';
       ctx.fillRect(431, y - 22, 418, 30);
@@ -576,11 +568,28 @@ function overScreen(ctx, w) {
     text(ctx, fmtScore(s.score), 745, y, 20, s.you ? PALETTE.yellow : PALETTE.white, 'right');
     if (s.you) text(ctx, 'NEW!', 770, y, 18, PALETTE.green);
   });
-  text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 600, 36, PALETTE.cyan, 'center');
-  text(ctx, 'PRESS ENTER TO PLAY AGAIN', 640, 630, 19, PALETTE.white, 'center');
+  text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 600 - DY, 36, PALETTE.cyan, 'center');
+  text(ctx, 'PRESS ENTER TO PLAY AGAIN', 640, 630 - DY, 19, PALETTE.white, 'center');
+  // ---- the pilot's farewell, centred in the composition (v9) ----
+  // LT. NOVA's last transmission is part of the results, not of the
+  // bottom strip: portrait, name and line as one group on the centre
+  // axis, directly under the continue prompt it answers to. Same
+  // segment metrics as the strip's comms (28 px portrait, 13 px line,
+  // permanent on this screen) — the group is centred on x=640 and sits
+  // in the band the DY shift opened: portrait spans y 627..655, clear
+  // of PRESS ENTER's ink above and of the strip's top edge (664).
+  if (w.comms) {
+    const gap = 8, labelSp = 1;
+    const lw = measure(ctx, 'LT. NOVA', 13, labelSp);
+    const segW = 28 + gap + lw + gap + measure(ctx, w.comms, 13, 0);
+    const fx = (VIEW_W - segW) / 2;
+    drawSprite(ctx, 'pilot', fx + 14, 641, 28);
+    text(ctx, 'LT. NOVA', fx + 28 + gap, 635, 13, PALETTE.yellow, 'left', labelSp);
+    text(ctx, w.comms, fx + 28 + gap + lw + gap, 635, 13, '#e8ecff', 'left', 0);
+  }
   // ---- side panels flanking the table, same cabinet panel family ----
   // LEFT: the run's mission log, every row from real tracked state.
-  panel(ctx, 70, 344, 300, 216, 'MISSION LOG', PALETTE.cyan);
+  panel(ctx, 70, 344 - DY, 300, 216, 'MISSION LOG', PALETTE.cyan);
   const logRows = [
     ['STAGE REACHED', `${w.stage || 1}`],
     ['ENEMIES BROKEN', `${w.kills || 0}`],
@@ -589,12 +598,12 @@ function overScreen(ctx, w) {
     ['MAX CHAIN', `x${w.maxChain || 0}`],
   ];
   logRows.forEach(([label, val], i) => {
-    text(ctx, label, 90, 406 + i * 32, 15, '#e8ecff');
-    text(ctx, val, 350, 406 + i * 32, 16, PALETTE.yellow, 'right');
+    text(ctx, label, 90, 406 - DY + i * 32, 15, '#e8ecff');
+    text(ctx, val, 350, 406 - DY + i * 32, 16, PALETTE.yellow, 'right');
   });
   // RIGHT: the cabinet's own book — session plays are really counted in
   // world.js; FREE PLAY AT is the cabinet's posted rule, not a stat.
-  panel(ctx, 910, 344, 300, 216, 'CABINET', PALETTE.magenta);
+  panel(ctx, 910, 344 - DY, 300, 216, 'CABINET', PALETTE.magenta);
   const cabRows = [
     ['HI-SCORE', fmtScore(Math.max(HI_SCORES[0].score, w.finalScore ?? w.score))],
     ['PLAYS TODAY', `${w.playsToday || 0}`],
@@ -602,8 +611,8 @@ function overScreen(ctx, w) {
     ['FREE PLAY AT', '150000'],
   ];
   cabRows.forEach(([label, val], i) => {
-    text(ctx, label, 930, 406 + i * 32, 15, '#e8ecff');
-    text(ctx, val, 1190, 406 + i * 32, 16, PALETTE.yellow, 'right');
+    text(ctx, label, 930, 406 - DY + i * 32, 15, '#e8ecff');
+    text(ctx, val, 1190, 406 - DY + i * 32, 16, PALETTE.yellow, 'right');
   });
 }
 
