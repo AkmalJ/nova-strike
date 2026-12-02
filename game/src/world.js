@@ -1,0 +1,398 @@
+// NOVA STRIKE '86 — the living cabinet: state machine, spawning, combat,
+// collisions and scoring. Modes: title → banner → play → clear → banner …
+// and play → over when the last ship burns.
+
+import { FIELD, PLAYER, SCORES, STAGES, CARRIER, DROP_CHANCE, POWERUP_KINDS } from './config.js';
+import {
+  makePlayer, makeDrone, makeDiver, makeWeaver, makeRock, makeCarrier,
+  makePlayerBullet, makeEnemyBullet, makeDrop, makePopup, explosion, HOSTILE_KINDS,
+} from './entities.js';
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export class World {
+  constructor(sound) {
+    this.sound = sound;
+    this.t = 0;
+    this.stars = Array.from({ length: 110 }, () => ({
+      x: Math.random() * 1280, y: Math.random() * 720,
+      s: Math.random() < 0.7 ? 2 : 3, v: 24 + Math.random() * 70,
+    }));
+    this.toTitle();
+  }
+
+  toTitle() {
+    this.mode = 'title';
+    this.score = 0;
+    this.hostiles = [];
+    this.pbullets = [];
+    this.ebullets = [];
+    this.particles = [];
+    this.popups = [];
+    this.drops = [];
+    this.player = makePlayer();
+    this.flash = 0;
+    this.queue = { divers: 0, weavers: 0, rocks: 0 };
+    this.spec = this.stageSpec(1);
+    this.stage = 1;
+    this.lives = PLAYER.startLives;
+    this.bombs = PLAYER.startBombs;
+    // A quiet formation idles behind the attract screen.
+    this.hostiles = this.formation(16, 176);
+  }
+
+  startGame() {
+    this.score = 0;
+    this.lives = PLAYER.startLives;
+    this.bombs = PLAYER.startBombs;
+    this.kills = 0;
+    this.stagesCleared = 0;
+    this.playSeconds = 0;
+    this.player = makePlayer();
+    this.startStage(1);
+    this.sound.coin();
+  }
+
+  stageSpec(n) {
+    const row = STAGES[Math.min(n - 1, STAGES.length - 1)];
+    const extra = Math.max(0, n - STAGES.length);
+    return {
+      drones: row.drones + extra * 4,
+      divers: row.divers + extra,
+      weavers: row.weavers + extra,
+      rocks: row.rocks + extra,
+      enemySpeed: row.enemySpeed + extra * 0.05,
+      fireRate: row.fireRate + extra * 0.001,
+      boss: n % 5 === 0,
+    };
+  }
+
+  formation(count, topY) {
+    const out = [];
+    const cols = 8;
+    const rows = Math.ceil(count / cols);
+    for (let i = 0; i < count; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      out.push(makeDrone(300 + col * 98, topY + row * 62, col, row));
+    }
+    return out;
+  }
+
+  startStage(n) {
+    this.stage = n;
+    this.spec = this.stageSpec(n);
+    this.mode = 'banner';
+    this.bannerTimer = 1.9;
+    this.pbullets = [];
+    this.ebullets = [];
+    this.drops = [];
+    this.player.x = 640;
+    this.player.y = 592;
+    this.player.shieldTimer = Math.max(this.player.shieldTimer, 1.2);
+    this.hostiles = this.formation(this.spec.drones, 150);
+    this.queue = { divers: this.spec.divers, weavers: this.spec.weavers, rocks: this.spec.rocks };
+    this.spawnTimer = 1.2;
+    this.carrier = null;
+    if (this.spec.boss) {
+      this.carrier = makeCarrier(640, 168, CARRIER.hp);
+      this.hostiles.push(this.carrier);
+    }
+  }
+
+  hostilesLeft() {
+    return this.hostiles.filter((h) => !h.dead).length +
+      this.queue.divers + this.queue.weavers + this.queue.rocks;
+  }
+
+  addScore(n, x, y, label) {
+    this.score += n;
+    if (label) this.popups.push(makePopup(x, y, label, '#ffe93d'));
+  }
+
+  killHostile(h) {
+    h.dead = true;
+    this.kills++;
+    const colours = { drone: '#ff3df0', diver: '#ff9a2e', weaver: '#59ff7a', rock: '#b8ab98', carrier: '#ff3df0' };
+    explosion(this.particles, h.x, h.y, colours[h.kind] || '#ffffff', h.kind === 'carrier' ? 60 : 16);
+    const pts = SCORES[h.kind] || 100;
+    this.addScore(pts, h.x, h.y, `+${pts}`);
+    if (h.kind === 'carrier') {
+      this.sound.bigBoom();
+      this.carrier = null;
+      this.flash = Math.max(this.flash, 0.3);
+    } else {
+      this.sound.boom();
+      if (Math.random() < DROP_CHANCE) {
+        const kind = POWERUP_KINDS[Math.floor(Math.random() * POWERUP_KINDS.length)];
+        this.drops.push(makeDrop(h.x, h.y, kind));
+      }
+    }
+  }
+
+  hurtPlayer() {
+    const p = this.player;
+    if (p.shieldTimer > 0 || this.mode !== 'play') return;
+    if (p.aegis) {
+      p.aegis = false;
+      p.shieldTimer = 1.6;
+      this.sound.hurt();
+      return;
+    }
+    this.lives--;
+    explosion(this.particles, p.x, p.y, '#2ee6ff', 30);
+    this.sound.hurt();
+    this.ebullets = [];
+    if (this.lives < 0) {
+      this.mode = 'over';
+      this.continueTimer = 9.9;
+      this.finalScore = this.score;
+    } else {
+      p.x = 640; p.y = 592;
+      p.shieldTimer = PLAYER.respawnShieldSeconds;
+    }
+  }
+
+  fireBomb() {
+    if (this.bombs <= 0 || this.mode !== 'play') return;
+    this.bombs--;
+    this.flash = 0.45;
+    this.sound.bomb();
+    for (const h of this.hostiles) {
+      if (h.dead) continue;
+      if (h.kind === 'carrier') { h.hp -= 30; this.addScore(SCORES.carrierHit * 3, h.x, h.y, 'BOMB!'); }
+      else { this.score += 25; this.killHostile(h); }
+    }
+    this.ebullets = [];
+  }
+
+  applyDrop(d) {
+    const p = this.player;
+    this.sound.pickup();
+    if (d.dropKind === 'RAPID') { p.rapidTimer = 12; this.popups.push(makePopup(p.x, p.y - 30, 'RAPID FIRE!', '#2ee6ff')); }
+    else if (d.dropKind === 'SPREAD') { p.spreadTimer = 14; this.popups.push(makePopup(p.x, p.y - 30, 'SPREAD SHOT!', '#ff3df0')); }
+    else if (d.dropKind === 'AEGIS') { p.aegis = true; this.popups.push(makePopup(p.x, p.y - 30, 'AEGIS SHIELD!', '#59ff7a')); }
+    else if (d.dropKind === 'BOMB') { this.bombs++; this.popups.push(makePopup(p.x, p.y - 30, '+1 BOMB', '#ff9a2e')); }
+    else if (d.dropKind === 'LIFE') { this.lives++; this.popups.push(makePopup(p.x, p.y - 30, '+1 SHIP', '#ff4757')); }
+    else { this.addScore(SCORES.gem, d.x, d.y, `GEM +${SCORES.gem}`); }
+  }
+
+  update(dt, input) {
+    this.t += dt;
+    for (const s of this.stars) {
+      s.y += s.v * dt * (this.mode === 'play' ? 2.2 : 1);
+      if (s.y > 724) { s.y = -4; s.x = Math.random() * 1280; }
+    }
+    this.updateFx(dt);
+    if (this.flash > 0) this.flash -= dt;
+
+    if (this.mode === 'title') {
+      this.swayFormation(dt, 0.5);
+      if (input.take('Enter')) { this.sound.unlock(); this.startGame(); }
+      return;
+    }
+    if (this.mode === 'banner') {
+      this.bannerTimer -= dt;
+      this.swayFormation(dt, 0.7);
+      if (this.bannerTimer <= 0) this.mode = 'play';
+      return;
+    }
+    if (this.mode === 'clear') {
+      this.clearTimer -= dt;
+      if (this.clearTimer <= 0) this.startStage(this.stage + 1);
+      return;
+    }
+    if (this.mode === 'over') {
+      this.continueTimer = Math.max(0, this.continueTimer - dt);
+      if (input.take('Enter')) { this.sound.unlock(); this.startGame(); }
+      return;
+    }
+    this.updatePlay(dt, input);
+  }
+
+  updateFx(dt) {
+    for (const arr of [this.particles, this.popups]) {
+      for (const e of arr) {
+        e.life -= dt;
+        if (e.life <= 0) e.dead = true;
+        e.x += (e.vx || 0) * dt;
+        e.y += (e.vy || 0) * dt;
+      }
+    }
+    this.particles = this.particles.filter((e) => !e.dead);
+    this.popups = this.popups.filter((e) => !e.dead);
+  }
+
+  swayFormation(dt, strength) {
+    for (const h of this.hostiles) {
+      if (h.kind !== 'drone' || h.dead) continue;
+      h.x = h.homeX + Math.sin(this.t * 0.9 + h.row * 0.4) * 38 * strength;
+      h.y = h.homeY + Math.sin(this.t * 0.55 + h.col * 0.3) * 8;
+    }
+  }
+
+  updatePlay(dt, input) {
+    this.playSeconds += dt;
+    const p = this.player;
+    const spec = this.spec;
+
+    // Steering: keys always work; the mouse steers when it has moved lately.
+    const steer = input.steer();
+    if (steer.x || steer.y) {
+      p.x += steer.x * PLAYER.speed * dt;
+      p.y += steer.y * PLAYER.speed * dt;
+    } else if (input.mouse.inside) {
+      const dx = input.mouse.x - p.x;
+      const dy = input.mouse.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 6) {
+        const step = Math.min(d, PLAYER.speed * 1.25 * dt);
+        p.x += (dx / d) * step;
+        p.y += (dy / d) * step;
+      }
+    }
+    p.x = clamp(p.x, FIELD.left + 18, FIELD.right - 18);
+    p.y = clamp(p.y, 300, FIELD.bottom - 14);
+    p.thrust = (p.thrust + dt * 14) % 2;
+    if (p.shieldTimer > 0) p.shieldTimer -= dt;
+    if (p.rapidTimer > 0) p.rapidTimer -= dt;
+    if (p.spreadTimer > 0) p.spreadTimer -= dt;
+
+    // Auto-fire: the cabinet never stops shooting.
+    p.fireTimer -= dt;
+    const interval = p.rapidTimer > 0 ? PLAYER.rapidInterval : PLAYER.fireInterval;
+    if (p.fireTimer <= 0) {
+      p.fireTimer = interval;
+      this.pbullets.push(makePlayerBullet(p.x, p.y - 22, 0));
+      if (p.spreadTimer > 0) {
+        this.pbullets.push(makePlayerBullet(p.x - 10, p.y - 14, -150));
+        this.pbullets.push(makePlayerBullet(p.x + 10, p.y - 14, 150));
+      }
+      this.sound.shoot();
+    }
+
+    if (input.take('Space')) this.fireBomb();
+
+    // Timed spawns from this stage's queue.
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnTimer = 1.5;
+      if (this.queue.divers > 0) {
+        this.queue.divers--;
+        this.hostiles.push(makeDiver(140 + Math.random() * 1000, 120, p.x));
+      } else if (this.queue.weavers > 0) {
+        this.queue.weavers--;
+        this.hostiles.push(makeWeaver(160 + Math.random() * 960, 96));
+      } else if (this.queue.rocks > 0) {
+        this.queue.rocks--;
+        this.hostiles.push(makeRock(120 + Math.random() * 1040, 90, 20 + Math.random() * 14));
+      }
+    }
+
+    this.swayFormation(dt, 1);
+    const speedMul = spec.enemySpeed;
+
+    for (const h of this.hostiles) {
+      if (h.dead) continue;
+      if (h.kind === 'diver') {
+        h.diveT += dt;
+        h.vy = Math.min(430, 66 + h.diveT * 240); // accelerates as it dives
+        h.x += h.vx * dt * speedMul;
+        h.vx += clamp(p.x - h.x, -60, 60) * dt * 1.4;
+        h.y += h.vy * dt * speedMul;
+        if (h.y > 760) h.dead = true;
+      } else if (h.kind === 'weaver') {
+        h.y += h.vy * dt * speedMul;
+        h.x = h.baseX + Math.sin(this.t * 2.6 + h.phase) * 96;
+        if (h.y > 760) h.dead = true;
+      } else if (h.kind === 'rock') {
+        h.y += h.vy * dt * speedMul;
+        h.angle += h.spin * dt;
+        if (h.y > 770) h.dead = true;
+      } else if (h.kind === 'carrier') {
+        h.x += h.dir * 62 * dt;
+        if (h.x < 330 || h.x > 950) h.dir *= -1;
+        h.turretTimer -= dt;
+        if (h.turretTimer <= 0) {
+          h.turretTimer = CARRIER.turretEvery;
+          for (const off of [-110, 110]) {
+            for (let i = -2; i <= 2; i++) {
+              const a = Math.PI / 2 + i * 0.22;
+              this.ebullets.push(makeEnemyBullet(h.x + off, h.y + 30, Math.cos(a) * 190, Math.sin(a) * 190));
+            }
+          }
+        }
+        h.spawnTimer -= dt;
+        if (h.spawnTimer <= 0) {
+          h.spawnTimer = CARRIER.spawnEvery;
+          if (this.hostiles.filter((e) => !e.dead && e.kind === 'drone').length < 12) {
+            this.hostiles.push(makeDrone(h.x - 60, h.y + 70, 0, 9));
+            this.hostiles.push(makeDrone(h.x + 60, h.y + 70, 1, 9));
+          }
+        }
+      } else if (h.kind === 'drone') {
+        // Formation drones drift down the field very slowly, then reset up.
+        h.homeY += 3.2 * dt * speedMul;
+        if (h.homeY > 470) h.homeY = 140;
+        if (spec.fireRate > 0 && Math.random() < spec.fireRate) {
+          this.ebullets.push(makeEnemyBullet(h.x, h.y + 14, (p.x - h.x) * 0.25, 215));
+        }
+        // Carrier-spawned drones have no home column sway anchor row 9: let them dive.
+        if (h.row === 9) { h.y += 60 * dt; h.x = h.homeX; if (h.y > 760) h.dead = true; }
+      }
+    }
+
+    // Bullets.
+    for (const b of this.pbullets) { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y < 60 || b.x < 0 || b.x > 1280) b.dead = true; }
+    for (const b of this.ebullets) { b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > 700 || b.y < 40 || b.x < 0 || b.x > 1280) b.dead = true; }
+    for (const d of this.drops) { d.y += d.vy * dt; d.phase += dt * 5; if (d.y > 690) d.dead = true; }
+
+    this.collide();
+    this.hostiles = this.hostiles.filter((h) => !h.dead);
+    this.pbullets = this.pbullets.filter((b) => !b.dead);
+    this.ebullets = this.ebullets.filter((b) => !b.dead);
+    this.drops = this.drops.filter((d) => !d.dead);
+    if (this.carrier && this.carrier.dead) this.carrier = null;
+
+    // Stage clear: nothing left alive and nothing left to come.
+    if (this.hostilesLeft() === 0 && this.mode === 'play') {
+      this.stagesCleared++;
+      this.addScore(SCORES.stageClear, 640, 340, `STAGE CLEAR +${SCORES.stageClear}`);
+      this.sound.stageClear();
+      this.mode = 'clear';
+      this.clearTimer = 2.0;
+    }
+  }
+
+  collide() {
+    const p = this.player;
+    const hit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r;
+    for (const b of this.pbullets) {
+      if (b.dead) continue;
+      for (const h of this.hostiles) {
+        if (h.dead || !HOSTILE_KINDS.has(h.kind)) continue;
+        const rr = h.kind === 'carrier' ? 118 : h.r;
+        if (Math.hypot(b.x - h.x, b.y - h.y) < rr + b.r) {
+          b.dead = true;
+          h.hp--;
+          if (h.kind === 'carrier') this.addScore(SCORES.carrierHit, b.x, b.y, null);
+          if (h.hp <= 0) this.killHostile(h);
+          break;
+        }
+      }
+    }
+    for (const b of this.ebullets) {
+      if (!b.dead && hit(b, p)) { b.dead = true; this.hurtPlayer(); }
+    }
+    for (const h of this.hostiles) {
+      if (h.dead || h.kind === 'carrier') continue;
+      if (hit(h, p)) { this.killHostile(h); this.hurtPlayer(); }
+    }
+    for (const d of this.drops) {
+      if (!d.dead && Math.hypot(d.x - p.x, d.y - p.y) < d.r + p.r + 6) {
+        d.dead = true;
+        this.applyDrop(d);
+      }
+    }
+  }
+}

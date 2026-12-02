@@ -1,0 +1,74 @@
+// NOVA STRIKE '86 — tuning table and cabinet constants.
+// Every number that shapes how the game feels lives here so the rest of the
+// code can stay about behaviour, not magic values.
+
+export const VIEW_W = 1280;
+export const VIEW_H = 720;
+
+// Playfield: the starfield fills the whole cabinet screen; the HUD owns the
+// top 64 px and the bottom 52 px, ships fight in between.
+export const FIELD = { top: 72, bottom: 660, left: 24, right: 1256 };
+
+export const PLAYER = {
+  radius: 15,
+  speed: 430, // px per second, keyboard steering
+  startLives: 3,
+  startBombs: 2,
+  fireInterval: 0.17, // auto-fire is always on: steering is the game
+  rapidInterval: 0.09,
+  bulletSpeed: 780,
+  respawnShieldSeconds: 2.4,
+};
+
+export const BOMB = { clearBonusPerHostile: 25, flashSeconds: 0.35 };
+
+export const SCORES = {
+  drone: 100,
+  divebomber: 250,
+  weaver: 300,
+  rock: 50,
+  carrierHit: 10,
+  carrierDown: 5000,
+  gem: 500,
+  stageClear: 1000,
+};
+
+export const POWERUP_KINDS = ['RAPID', 'SPREAD', 'AEGIS', 'BOMB', 'LIFE', 'GEM'];
+export const POWERUP_SECONDS = { RAPID: 12, SPREAD: 14, AEGIS: 9999 };
+export const DROP_CHANCE = 0.16;
+
+// One row per stage: how the cabinet escalates. After the last row the
+// values keep growing by the "endless" increments in world.js.
+export const STAGES = [
+  { drones: 18, divers: 0, weavers: 0, rocks: 2, enemySpeed: 1.0, fireRate: 0.0 },
+  { drones: 22, divers: 2, weavers: 0, rocks: 3, enemySpeed: 1.08, fireRate: 0.004 },
+  { drones: 26, divers: 4, weavers: 3, rocks: 4, enemySpeed: 1.16, fireRate: 0.006 },
+  { drones: 30, divers: 6, weavers: 5, rocks: 5, enemySpeed: 1.26, fireRate: 0.008 },
+  { drones: 10, divers: 4, weavers: 3, rocks: 3, enemySpeed: 1.34, fireRate: 0.010, boss: true },
+];
+
+export const CARRIER = { hp: 130, width: 300, height: 104, turretEvery: 1.15, spawnEvery: 2.6 };
+
+export const PALETTE = {
+  ink: '#05060f',
+  panel: '#0d1030',
+  panelEdge: '#3d4bff',
+  cyan: '#2ee6ff',
+  magenta: '#ff3df0',
+  yellow: '#ffe93d',
+  orange: '#ff9a2e',
+  green: '#59ff7a',
+  red: '#ff4757',
+  white: '#f4f7ff',
+  dim: '#8f9bb8',
+};
+
+export const HI_SCORES = [
+  { name: 'NOVA', score: 99900 },
+  { name: 'AKM', score: 84500 },
+  { name: 'PIX', score: 67250 },
+  { name: 'ACE', score: 50100 },
+  { name: 'REX', score: 38600 },
+];
+
+export const fmtScore = (n) => String(Math.max(0, Math.floor(n))).padStart(6, '0');
