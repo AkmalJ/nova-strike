@@ -55,14 +55,23 @@ export function applyShot(world, name) {
     w.hostiles.push(makeDiver(1060, 210, 700));
     w.hostiles.push(makeDiver(455, 470, 560));
     w.hostiles.push(makeDiver(905, 415, 700));
+    // Second dive wave crossing the mid band on a clean diagonal,
+    // staged mid-flight between the formation and the ship.
+    w.hostiles.push(makeDiver(470, 372, 610));
+    w.hostiles.push(makeDiver(630, 412, 770));
+    w.hostiles.push(makeDiver(790, 452, 930));
+    w.hostiles.push(makeDiver(950, 492, 1090));
     const wv1 = makeWeaver(180, 300); wv1.x = 210; wv1.y = 320;
     const wv2 = makeWeaver(1020, 430); wv2.x = 1050; wv2.y = 430;
     const wv3 = makeWeaver(120, 200); wv3.x = 120; wv3.y = 200;
     w.hostiles.push(wv1, wv2, wv3);
-    // Two tumbling asteroid rocks drifting through the fight.
+    // Tumbling asteroid rocks drifting through the fight, plus a thin
+    // belt pair riding the far left/right edges of the mid band.
     const rk1 = makeRock(140, 480, 24); rk1.y = 480; rk1.angle = 0.7;
     const rk2 = makeRock(1090, 520, 20); rk2.y = 520; rk2.angle = 2.1;
-    w.hostiles.push(rk1, rk2);
+    const rk3 = makeRock(92, 378, 18); rk3.y = 378; rk3.angle = 1.4;
+    const rk4 = makeRock(1182, 418, 22); rk4.y = 418; rk4.angle = 2.8;
+    w.hostiles.push(rk1, rk2, rk3, rk4);
     w.queue = { divers: 0, weavers: 0, rocks: 0 };
     w.scenery = 'planet'; // nebula clouds + the ringed planet behind the fight
     w.comms = 'CHAIN x5 — KEEP IT HOT!';
@@ -82,6 +91,14 @@ export function applyShot(world, name) {
     for (let i = 0; i < 5; i++) w.ebullets.push(makeEnemyBullet(180 + i * 230, 420 + (i % 2) * 110, -14, 205));
     for (let i = 0; i < 5; i++) w.ebullets.push(makeEnemyBullet(200 + i * 220, 250, 12, 200));
     for (let i = 0; i < 6; i++) w.ebullets.push(makeEnemyBullet(300 + i * 150, 480, -10, 205));
+    // Weaver aimed fire: two short streaks of orbs lanced at the ship,
+    // so the mid band carries aimed bullet traffic too.
+    for (const [sx, sy] of [[174, 245], [220, 283], [266, 322]]) {
+      w.ebullets.push(makeEnemyBullet(sx, sy, 165, 138));
+    }
+    for (const [sx, sy] of [[983, 449], [925, 467], [868, 486]]) {
+      w.ebullets.push(makeEnemyBullet(sx, sy, -207, 57));
+    }
     explosion(w.particles, 402, 168, '#ff3df0', 18);
     explosion(w.particles, 986, 234, '#ff9a2e', 14);
     // A formation drone (col 2, row 0) caught mid-explosion, popup at the burst.
@@ -128,7 +145,7 @@ export function applyShot(world, name) {
     w.lives = 1; // LAST SHIP — the DANGER state: red vignette + DANGER label
     w.bombs = 1;
     w.hostiles = [];
-    const carrier = makeCarrier(700, 232, 130);
+    const carrier = makeCarrier(700, 244, 130);
     carrier.hp = 78;
     w.carrier = carrier;
     w.hostiles.push(carrier);
@@ -152,6 +169,11 @@ export function applyShot(world, name) {
     w.hostiles.push(makeDiver(1120, 260, 800));
     const wv = makeWeaver(620, 458); wv.x = 620; wv.y = 458;
     w.hostiles.push(wv);
+    // Fill for the empty side fields: a weaver working the mid-left and
+    // a diver crossing the mid-right, inside the escort arcs' outer edge.
+    const wvL = makeWeaver(300, 470); wvL.x = 300; wvL.y = 470;
+    w.hostiles.push(wvL);
+    w.hostiles.push(makeDiver(1100, 470, 900));
     const rk = makeRock(150, 210, 21); rk.y = 210; rk.angle = 1.2;
     w.hostiles.push(rk);
     w.queue = { divers: 0, weavers: 0, rocks: 0 };
@@ -167,19 +189,26 @@ export function applyShot(world, name) {
     w.player.muzzle = 0.06;
     bulletFan(w, 640, 520, 8, 4, 0, true);
     // Impact sparks where the stream bites the carrier, with a fat popup.
-    explosion(w.particles, 640, 302, '#ff9a2e', 14);
-    explosion(w.particles, 628, 288, '#ff3df0', 8);
-    w.rings.push(makeRing(640, 302, '#ff3df0', 24, 0));
+    explosion(w.particles, 640, 320, '#ff9a2e', 14);
+    explosion(w.particles, 626, 306, '#ff3df0', 8);
+    w.rings.push(makeRing(640, 320, '#ff3df0', 24, 0));
     w.popups.push(makePopup(700, 352, '+500'));
-    // TWO turret fans in flight at once from both carrier turrets.
-    for (const off of [-113, 113]) {
-      for (let i = -2; i <= 2; i++) {
-        w.ebullets.push(makeEnemyBullet(700 + off + i * 34, 306 + Math.abs(i) * 22, i * 40, 190));
-        w.ebullets.push(makeEnemyBullet(700 + off + i * 52, 388 + Math.abs(i) * 26, i * 55, 200));
+    // TWO turret fans in flight at once from both carrier turrets —
+    // seven orbs a row now, spaced tight enough to read as curtains.
+    for (const off of [-127, 127]) {
+      for (let i = -3; i <= 3; i++) {
+        w.ebullets.push(makeEnemyBullet(700 + off + i * 27, 330 + Math.abs(i) * 14, i * 40, 190));
+        w.ebullets.push(makeEnemyBullet(700 + off + i * 31, 388 + Math.abs(i) * 15, i * 55, 200));
       }
     }
+    // Wing-pod fans: a diagonal curtain of orbs raking down-outward from
+    // each wing pod, so the side fields carry bullet patterns too.
+    for (let k = 0; k < 6; k++) {
+      w.ebullets.push(makeEnemyBullet(486 - k * 27, 306 + k * 29, -64 - k * 14, 196));
+      w.ebullets.push(makeEnemyBullet(914 + k * 27, 306 + k * 29, 64, 196));
+    }
     // Hull damage: grey smoke + flame licking two hull plates.
-    for (const [hx, hy] of [[560, 196], [848, 204]]) {
+    for (const [hx, hy] of [[560, 208], [848, 216]]) {
       for (let i = 0; i < 6; i++) {
         const sp = makeParticle(hx + (i % 3 - 1) * 16, hy - Math.floor(i / 3) * 14, '#565d78', 10);
         sp.vx = 0; sp.vy = 0; sp.life = 0.85; sp.maxLife = 0.85; sp.r = 8 + (i % 3) * 2.5;
@@ -193,12 +222,12 @@ export function applyShot(world, name) {
     }
     // One turret caught mid-explosion: chunky burst + shockwave ring.
     for (let i = 0; i < 12; i++) {
-      const bp = makeParticle(587 + (i % 4 - 1.5) * 12, 252 + (Math.floor(i / 4) - 1) * 12, i % 2 ? '#ff9a2e' : '#ff3df0', 20);
+      const bp = makeParticle(573 + (i % 4 - 1.5) * 12, 240 + (Math.floor(i / 4) - 1) * 12, i % 2 ? '#ff9a2e' : '#ff3df0', 20);
       bp.vx = 0; bp.vy = 0; bp.life = 0.85; bp.maxLife = 0.85; bp.r = 4;
       w.particles.push(bp);
     }
-    w.rings.push(makeRing(587, 252, '#ff9a2e', 30, 0));
-    w.popups.push(makePopup(548, 214, '+100'));
+    w.rings.push(makeRing(573, 240, '#ff9a2e', 30, 0));
+    w.popups.push(makePopup(540, 200, '+100'));
     w.popups.push(makePopup(512, 330, '+10'));
     w.popups.push(makePopup(898, 318, '+250', '#ff9a2e'));
     w.drops.push(makeDrop(980, 470, 'BOMB'));

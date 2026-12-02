@@ -218,6 +218,20 @@ export function drawCarrier(ctx, x, y, w, hpFrac, t) {
     ctx.fillStyle = '#ff4757';
     ctx.fillRect(tx - 5, h * 0.34, 10, 6); // hot muzzle tip
   }
+  // wing turret pods: domes riding both wing tips, barrels raked down at
+  // the side fields — world.js fires real fans from these same mounts.
+  for (const px of [-w * 0.44, w * 0.44]) {
+    ctx.fillStyle = '#7984d6';
+    ctx.beginPath();
+    ctx.arc(px, h * 0.06, w * 0.042, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#12142e';
+    ctx.fillRect(px - 4, h * 0.06, 8, h * 0.26);
+    ctx.fillStyle = '#ff4757';
+    ctx.fillRect(px - 5, h * 0.30, 10, 6); // hot muzzle tip
+    ctx.fillStyle = '#ffe93d';
+    ctx.fillRect(px - 2, -h * 0.02, 4, 4); // pod beacon light
+  }
   // pulsing core — glowing magenta heart, flashes faster as the hull fails
   const pulse = 0.6 + 0.4 * Math.sin(t * (4 + (1 - hpFrac) * 10));
   ctx.fillStyle = '#ff3df0';

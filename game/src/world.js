@@ -19,10 +19,15 @@ export class World {
     // reads them, and a fresh page load honestly starts them again.
     this.playsToday = 0;
     this.creditsUsed = 0;
-    this.stars = Array.from({ length: 110 }, () => ({
-      x: Math.random() * 1280, y: Math.random() * 720,
-      s: Math.random() < 0.7 ? 2 : 3, v: 24 + Math.random() * 70,
-    }));
+    // Two-layer parallax starfield: a far layer of small dim slow stars
+    // and a near layer of bigger bright fast ones, ~210 in all.
+    this.stars = Array.from({ length: 210 }, () => {
+      const near = Math.random() < 0.45;
+      return {
+        x: Math.random() * 1280, y: Math.random() * 720,
+        s: near ? 3 : 2, v: near ? 55 + Math.random() * 55 : 14 + Math.random() * 30,
+      };
+    });
     this.toTitle();
   }
 
@@ -399,6 +404,19 @@ export class World {
             for (let i = -2; i <= 2; i++) {
               const a = Math.PI / 2 + i * 0.22;
               this.ebullets.push(makeEnemyBullet(h.x + off, h.y + 30, Math.cos(a) * 190, Math.sin(a) * 190));
+            }
+          }
+        }
+        // Wing turret pods: real emitters on both carrier wings, raking
+        // the side fields with their own fans between turret volleys.
+        h.podTimer -= dt;
+        if (h.podTimer <= 0) {
+          h.podTimer = CARRIER.podEvery;
+          const cw = CARRIER.renderWidth, ch = cw * 0.36;
+          for (const side of [-1, 1]) {
+            const px = h.x + side * cw * 0.44, py = h.y + ch * 0.32;
+            for (let i = -2; i <= 2; i++) {
+              this.ebullets.push(makeEnemyBullet(px, py, side * 64 + i * 36, 196));
             }
           }
         }

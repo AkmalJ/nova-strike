@@ -2,7 +2,7 @@
 // boss bar, bottom control-panel strip) frame a playfield that is always
 // busy: starfield, formations, bullet streams, explosions, score popups.
 
-import { VIEW_W, VIEW_H, FIELD, PALETTE, HI_SCORES, fmtScore, SCORES, CHAIN } from './config.js';
+import { VIEW_W, VIEW_H, FIELD, PALETTE, HI_SCORES, fmtScore, SCORES, CHAIN, CARRIER } from './config.js';
 import { drawSprite, drawRock, drawCarrier } from './sprites.js';
 
 const FONT = '"Arial Black", "Segoe UI", Arial, sans-serif';
@@ -55,7 +55,7 @@ function starfield(ctx, world) {
   if (world.scenery === 'planet') {
     for (const [nx, ny, nr, nc] of [[300, 250, 190, '255,61,240'], [880, 430, 230, '46,230,255'], [620, 170, 150, '255,61,240']]) {
       const g = ctx.createRadialGradient(nx, ny, 10, nx, ny, nr);
-      g.addColorStop(0, `rgba(${nc},0.07)`);
+      g.addColorStop(0, `rgba(${nc},0.15)`);
       g.addColorStop(1, `rgba(${nc},0)`);
       ctx.fillStyle = g;
       ctx.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
@@ -298,7 +298,7 @@ function drawEntities(ctx, w) {
     else if (h.kind === 'diver') drawSprite(ctx, 'diver', h.x, h.y, 44, Math.sin(w.t * 6 + h.id) * 0.14);
     else if (h.kind === 'weaver') drawSprite(ctx, 'weaver', h.x, h.y, 46);
     else if (h.kind === 'rock') drawRock(ctx, h.x, h.y, h.r, h.angle, h.seed);
-    else if (h.kind === 'carrier') drawCarrier(ctx, h.x, h.y, 420, h.hp / h.maxHp, w.t);
+    else if (h.kind === 'carrier') drawCarrier(ctx, h.x, h.y, CARRIER.renderWidth, h.hp / h.maxHp, w.t);
   }
   // player bullets: bright capsules
   for (const b of w.pbullets) {

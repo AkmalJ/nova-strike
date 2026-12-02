@@ -44,7 +44,7 @@ export function makeRock(x, y, r) {
 export function makeCarrier(x, y, hp) {
   return {
     ...base(), kind: 'carrier', x, y, r: 120, hp, maxHp: hp,
-    turretTimer: 1.2, spawnTimer: 2.4, dir: 1,
+    turretTimer: 1.2, spawnTimer: 2.4, podTimer: 1.9, dir: 1,
   };
 }
 

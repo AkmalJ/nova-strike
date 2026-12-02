@@ -53,7 +53,7 @@ export const STAGES = [
   { drones: 10, divers: 4, weavers: 3, rocks: 3, enemySpeed: 1.34, fireRate: 0.010, boss: true },
 ];
 
-export const CARRIER = { hp: 130, width: 300, height: 104, turretEvery: 1.15, spawnEvery: 2.6 };
+export const CARRIER = { hp: 130, width: 300, height: 104, turretEvery: 1.15, spawnEvery: 2.6, renderWidth: 470, podEvery: 1.7 };
 
 export const PALETTE = {
   ink: '#05060f',
