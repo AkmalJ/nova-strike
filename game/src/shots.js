@@ -18,7 +18,7 @@ export function applyShot(world, name) {
   if (name === 'title') {
     w.toTitle();
     w.t = 0.5; // INSERT COIN blink caught in its ON beat
-    w.hidePlayer = true; // no stray ship on the panel edges; the hero ship lives in the HOW TO PLAY panel
+    w.hidePlayer = true; // no stray ship on the panel edges; the fighters live in the SELECT FIGHTER panel
     w.dogfight = true; // attract-mode dogfight vignette down the left margin
     for (let i = 0; i < 60; i++) {
       w.stars.push({ x: (i * 211 + 40) % 1280, y: (i * 97 + 15) % 720, s: i % 3 ? 2 : 3, v: 12 });

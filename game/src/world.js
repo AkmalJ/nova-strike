@@ -2,7 +2,7 @@
 // collisions and scoring. Modes: title → banner → play → clear → banner …
 // and play → over when the last ship burns.
 
-import { FIELD, PLAYER, SCORES, STAGES, CARRIER, CHAIN, DROP_CHANCE, POWERUP_KINDS } from './config.js';
+import { FIELD, PLAYER, SCORES, STAGES, CARRIER, CHAIN, DROP_CHANCE, POWERUP_KINDS, SHIPS } from './config.js';
 import {
   makePlayer, makeDrone, makeDiver, makeWeaver, makeRock, makeCarrier,
   makePlayerBullet, makeEnemyBullet, makeDrop, makePopup, makeParticle, explosion, shockwave, makeWreck, HOSTILE_KINDS,
@@ -23,6 +23,10 @@ export class World {
     // reads them, and a fresh page load honestly starts them again.
     this.playsToday = 0;
     this.creditsUsed = 0;
+    // SELECT FIGHTER: which SHIPS row the pilot last picked on the
+    // title screen. The cabinet remembers it across runs — toTitle
+    // and startGame never reset it; startGame applies it.
+    this.shipIndex = 0;
     // Two-layer parallax starfield: a far layer of small dim slow stars
     // and a near layer of bigger bright fast ones, ~210 in all.
     this.stars = Array.from({ length: 210 }, () => {
@@ -71,10 +75,16 @@ export class World {
     this.hostiles = this.formation(16, 176);
   }
 
+  // Title-screen ship select: ←/→ (or A/D) walk the highlight through
+  // the SHIPS table, wrapping at both ends.
+  cycleShip(d) {
+    this.shipIndex = (this.shipIndex + d + SHIPS.length) % SHIPS.length;
+    this.sound.pickup();
+  }
+
   startGame() {
     this.score = 0;
     this.lives = PLAYER.startLives;
-    this.bombs = PLAYER.startBombs;
     this.kills = 0;
     this.stagesCleared = 0;
     this.playSeconds = 0;
@@ -92,6 +102,16 @@ export class World {
     this.shotWarning = false;
     this.hidePlayer = false;
     this.player = makePlayer();
+    // The picked fighter is real: its sprite, speed, base fire and
+    // starting bombs all come from its SHIPS row, and they ride the
+    // player object through stage advances and respawns untouched.
+    const ship = SHIPS[this.shipIndex] || SHIPS[0];
+    this.player.shipId = ship.id;
+    this.player.sprite = ship.sprite;
+    this.player.speedMul = ship.speedMul;
+    this.player.fireInterval = ship.fireInterval;
+    this.player.baseSpread = ship.baseSpread;
+    this.bombs = ship.startBombs;
     this.startStage(1);
     this.sound.coin();
   }
@@ -265,6 +285,8 @@ export class World {
 
     if (this.mode === 'title') {
       this.swayFormation(dt, 0.5);
+      if (input.take('ArrowLeft') || input.take('KeyA')) this.cycleShip(-1);
+      if (input.take('ArrowRight') || input.take('KeyD')) this.cycleShip(1);
       if (input.take('Enter')) { this.sound.unlock(); this.startGame(); }
       return;
     }
@@ -327,16 +349,18 @@ export class World {
     const spec = this.spec;
 
     // Steering: keys always work; the mouse steers when it has moved lately.
+    // The picked hull's speed multiplier shapes both.
     const steer = input.steer();
+    const speed = PLAYER.speed * (p.speedMul || 1);
     if (steer.x || steer.y) {
-      p.x += steer.x * PLAYER.speed * dt;
-      p.y += steer.y * PLAYER.speed * dt;
+      p.x += steer.x * speed * dt;
+      p.y += steer.y * speed * dt;
     } else if (input.mouse.inside) {
       const dx = input.mouse.x - p.x;
       const dy = input.mouse.y - p.y;
       const d = Math.hypot(dx, dy);
       if (d > 6) {
-        const step = Math.min(d, PLAYER.speed * 1.25 * dt);
+        const step = Math.min(d, speed * 1.25 * dt);
         p.x += (dx / d) * step;
         p.y += (dy / d) * step;
       }
@@ -356,15 +380,18 @@ export class World {
     if (p.rapidTimer > 0) p.rapidTimer -= dt;
     if (p.spreadTimer > 0) p.spreadTimer -= dt;
 
-    // Auto-fire: the cabinet never stops shooting.
+    // Auto-fire: the cabinet never stops shooting. The hull's own base
+    // interval sets the beat (the RAPID chip still overdrives any hull),
+    // and the MAUL's base volley always carries the angled side shots
+    // the SPREAD chip lends the other hulls.
     p.fireTimer -= dt;
-    const interval = p.rapidTimer > 0 ? PLAYER.rapidInterval : PLAYER.fireInterval;
+    const interval = p.rapidTimer > 0 ? PLAYER.rapidInterval : (p.fireInterval || PLAYER.fireInterval);
     if (p.muzzle > 0) p.muzzle -= dt;
     if (p.fireTimer <= 0) {
       p.fireTimer = interval;
       p.muzzle = 0.06; // muzzle-flash glow, drawn by render.js
       this.pbullets.push(makePlayerBullet(p.x, p.y - 22, 0));
-      if (p.spreadTimer > 0) {
+      if (p.spreadTimer > 0 || p.baseSpread) {
         this.pbullets.push(makePlayerBullet(p.x - 10, p.y - 14, -150));
         this.pbullets.push(makePlayerBullet(p.x + 10, p.y - 14, 150));
       }

@@ -1,12 +1,19 @@
 // NOVA STRIKE '86 — factories for everything that flies, falls or explodes.
 // Entities are plain objects; world.js moves them, render.js draws them.
 
+import { PLAYER } from './config.js';
+
 let nextId = 1;
 const base = () => ({ id: nextId++, dead: false });
 
 export function makePlayer() {
   return {
     ...base(), kind: 'player', x: 640, y: 592, r: 15,
+    // Ship-select fields: world.js overwrites them from the SHIPS row
+    // the pilot picked when a game starts; these defaults ARE the
+    // VX-1 NOVA row, so a player made outside startGame flies Nova.
+    shipId: 'nova', sprite: 'player', speedMul: 1,
+    fireInterval: PLAYER.fireInterval, baseSpread: false,
     fireTimer: 0, muzzle: 0, shieldTimer: 0, // shieldTimer > 0: respawn protection
     rapidTimer: 0, spreadTimer: 0, aegis: false, thrust: 0,
   };

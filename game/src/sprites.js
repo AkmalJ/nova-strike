@@ -22,6 +22,44 @@ const MAPS = {
       '......D..D......',
     ],
   },
+  // VX-2 DART: the slim white-cyan dart — same family as the Nova
+  // fighter, narrower hull, built for speed.
+  dart: {
+    scale: 4,
+    palette: { C: '#2ee6ff', W: '#f4f7ff', A: '#ffb02e', D: '#0b2a4a' },
+    rows: [
+      '.....WW.....',
+      '.....WW.....',
+      '....WAAW....',
+      '....WCCW....',
+      '.....CC.....',
+      '....CCCC....',
+      '...CCCCCC...',
+      '.CCCCCCCCCC.',
+      '.CCC.CC.CCC.',
+      '..C..DD..C..',
+      '.....DD.....',
+    ],
+  },
+  // VX-3 MAUL: the heavy hull — a wide amber wedge with twin red
+  // cannon tips, built to pour out a triple volley.
+  maul: {
+    scale: 4,
+    palette: { O: '#ff9a2e', W: '#fff3d6', R: '#ff4757', D: '#571f04' },
+    rows: [
+      '......WWWW......',
+      '......WWWW......',
+      '.....WWWWWW.....',
+      '.....WOOOOW.....',
+      '....OOOOOOOO....',
+      '...OOOOOOOOOO...',
+      '.OOOOOOOOOOOOOO.',
+      '.OOO.OOOOOO.OOO.',
+      '.OO..OOOOOO..OO.',
+      '..O..OR..RO..O..',
+      '.....D....D.....',
+    ],
+  },
   // Formation drone: magenta saucer bug with a single white eye.
   drone: {
     scale: 4,

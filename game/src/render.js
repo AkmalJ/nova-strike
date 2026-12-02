@@ -2,7 +2,7 @@
 // boss bar, bottom control-panel strip) frame a playfield that is always
 // busy: starfield, formations, bullet streams, explosions, score popups.
 
-import { VIEW_W, VIEW_H, FIELD, PALETTE, HI_SCORES, fmtScore, SCORES, CHAIN, CARRIER, COMMS } from './config.js';
+import { VIEW_W, VIEW_H, FIELD, PALETTE, HI_SCORES, fmtScore, SCORES, CHAIN, CARRIER, COMMS, SHIPS } from './config.js';
 import { drawSprite, drawRock, drawCarrier } from './sprites.js';
 
 const FONT = '"Arial Black", "Segoe UI", Arial, sans-serif';
@@ -230,7 +230,7 @@ function hud(ctx, world) {
   } else {
     text(ctx, 'LIVES', 40, 688, 15, PALETTE.cyan);
     const ships = Math.max(0, w.lives ?? 3);
-    for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 694, 26);
+    for (let i = 0; i < ships; i++) drawSprite(ctx, w.player?.sprite || 'player', 128 + i * 34, 694, 26);
     // DANGER: last ship standing — the cabinet says so, in red, by the lives.
     if (w.mode === 'play' && (w.lives ?? 3) <= 1 && Math.floor(w.t * 2.4) % 2 === 0) {
       text(ctx, 'DANGER', 196, 688, 15, PALETTE.red);
@@ -351,7 +351,7 @@ function drawPlayer(ctx, w) {
   ctx.closePath();
   ctx.fill();
   const blink = p.shieldTimer > 0 && Math.floor(w.t * 14) % 2 === 0;
-  if (!blink) drawSprite(ctx, 'player', p.x, p.y, 56);
+  if (!blink) drawSprite(ctx, p.sprite || 'player', p.x, p.y, 56);
   if (p.shieldTimer > 0) {
     ctx.strokeStyle = PALETTE.cyan;
     ctx.globalAlpha = 0.65;
@@ -483,21 +483,41 @@ function titleScreen(ctx, w) {
     text(ctx, `${pts}`, 1190, 412 + i * 30, 16, PALETTE.yellow, 'right');
   });
   text(ctx, 'CARRIER · 5000', 924, 412 + 5 * 30, 16, PALETTE.magenta);
-  // centre: controls
-  panel(ctx, 452, 356, 376, 252, 'HOW TO PLAY', PALETTE.yellow);
-  const lines = [
-    'ARROWS / WASD — STEER SHIP',
-    'MOUSE — SHIP FOLLOWS YOU',
-    'GUNS FIRE ON THEIR OWN!',
-    'SPACE — NOVA BOMB',
-    'GRAB CHIPS: RAPID · SPREAD',
-    'AEGIS SHIELD · +BOMB · +SHIP',
-    'ENTER — START · P — PAUSE',
-  ];
-  lines.forEach((ln, i) => text(ctx, ln, 474, 414 + i * 25, 16, '#e8ecff'));
-  // hero ship: the fighter the player flies, shown off under the controls
-  drawSprite(ctx, 'player', 512, 586, 38);
-  text(ctx, 'YOUR SHIP — NOVA FIGHTER', 540, 592, 15, PALETTE.yellow);
+  // centre: SELECT FIGHTER — three real hulls, cycled with ←/→ on the
+  // title screen; ENTER launches the lit one (world.shipIndex, applied
+  // by startGame from the SHIPS table). The bars are the honest read
+  // of each hull's numbers, and every sprite drawn here is the very
+  // sprite that hull flies in play — no cabinet art that isn't real.
+  panel(ctx, 452, 356, 376, 252, 'SELECT FIGHTER', PALETTE.yellow);
+  const sel = w.shipIndex ?? 0;
+  SHIPS.forEach((s, i) => {
+    const cx = 515 + i * 125;
+    const chosen = i === sel;
+    if (chosen) {
+      ctx.strokeStyle = PALETTE.yellow;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(cx - 58, 402, 116, 170, 8); ctx.stroke();
+    }
+    ctx.save();
+    if (!chosen) ctx.globalAlpha = 0.45; // the unpicked hulls sit dimmed
+    drawSprite(ctx, s.sprite, cx, 444, 56);
+    ctx.restore();
+    text(ctx, s.name, cx, 490, 15, chosen ? PALETTE.white : PALETTE.dim, 'center', 1);
+    const statRows = [['SPD', s.bars.spd], ['POW', s.bars.pow], ['BOM', s.bars.bom]];
+    statRows.forEach(([label, val], r) => {
+      const by = 502 + r * 22;
+      text(ctx, label, cx - 56, by + 8, 11, chosen ? PALETTE.cyan : PALETTE.dim, 'left', 0);
+      for (let k = 0; k < 5; k++) {
+        ctx.fillStyle = k < val ? (chosen ? PALETTE.yellow : '#7a6a30') : '#241a4d';
+        ctx.fillRect(cx - 27 + k * 15, by, 12, 8);
+      }
+    });
+  });
+  // Under the panels: the chip list the old HOW TO PLAY panel carried,
+  // and the controls compressed to the one line they need — steering
+  // is the whole game, the guns fire on their own.
+  text(ctx, 'CHIPS: RAPID · SPREAD · AEGIS · +BOMB · +SHIP', 640, 632, 13, PALETTE.magenta, 'center', 0);
+  text(ctx, 'ARROWS / WASD — STEER · MOUSE — FOLLOW · SPACE — NOVA BOMB · P — PAUSE', 640, 654, 13, '#c3cbf5', 'center', 0);
   // attract dogfight vignette: our fighter chasing a drone down the left
   // margin, the drone already bursting — a taste of the game, kept clear
   // of every panel and line of text.
