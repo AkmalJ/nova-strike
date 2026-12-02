@@ -53,6 +53,30 @@ function crtOverlay() {
 function starfield(ctx, world) {
   ctx.fillStyle = PALETTE.ink;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // v17: distant traffic + one more nebula wash, play-family modes
+  // only (title and game over keep their exact v16 skies). Purely
+  // scenic: a render-only parallax layer driven by world time — the
+  // far ships are small, dim friendly silhouettes crossing far behind
+  // everything, no bullets, no collision, never hostile-shaped heat.
+  if (world.mode === 'play' || world.mode === 'banner' || world.mode === 'clear') {
+    const gw = ctx.createRadialGradient(350, 520, 20, 350, 520, 300);
+    gw.addColorStop(0, 'rgba(46,230,255,0.055)');
+    gw.addColorStop(1, 'rgba(46,230,255,0)');
+    ctx.fillStyle = gw;
+    ctx.fillRect(50, 220, 600, 600);
+    for (let i = 0; i < 5; i++) {
+      const dir = i % 2 ? 1 : -1;
+      const speed = 13 + (i * 7) % 11; // 13..23 px/s — a slow far drift
+      const laneY = 120 + ((i * 173) % 470);
+      const span = VIEW_W + 240;
+      const raw = (i * 397 + world.t * speed) % span;
+      const tx = dir > 0 ? raw - 120 : VIEW_W + 120 - raw;
+      ctx.save();
+      ctx.globalAlpha = 0.16 + (i % 3) * 0.05;
+      drawSprite(ctx, i % 2 ? 'dart' : 'player', tx, laneY, 17 + (i % 3) * 3, dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+      ctx.restore();
+    }
+  }
   for (const s of world.stars) {
     ctx.fillStyle = s.s === 3 ? '#dfe8ff' : '#5f6f9e';
     ctx.fillRect(s.x, s.y, s.s, s.s);

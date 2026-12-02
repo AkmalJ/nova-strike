@@ -72,6 +72,12 @@ export function applyShot(world, name) {
     const rk3 = makeRock(92, 378, 18); rk3.y = 378; rk3.angle = 1.4;
     const rk4 = makeRock(1182, 418, 22); rk4.y = 418; rk4.angle = 2.8;
     w.hostiles.push(rk1, rk2, rk3, rk4);
+    // v17: a low cluster so the bottom corners are not bare field —
+    // clear of the ship at (560,566) and its bullet fan above it.
+    const rk5 = makeRock(212, 610, 15); rk5.y = 610; rk5.angle = 0.4;
+    const rk6 = makeRock(1012, 620, 17); rk6.y = 620; rk6.angle = 1.7;
+    const rk7 = makeRock(330, 646, 12); rk7.y = 646; rk7.angle = 2.4;
+    w.hostiles.push(rk5, rk6, rk7);
     w.queue = { divers: 0, weavers: 0, rocks: 0 };
     w.scenery = 'planet'; // nebula clouds + the ringed planet behind the fight
     w.comms = 'CHAIN x5 — KEEP IT HOT!';
@@ -277,23 +283,43 @@ export function applyShot(world, name) {
       makeWreck('rock', 1015, 595, 0.8),
       makeWreck('drone', 315, 175, 2.9),
       makeWreck('carrier', 180, 615, 1.1),
+      // v17: aftermath thickened in the side + lower fields only —
+      // every added husk stays outside the x 360..920 centre column.
+      makeWreck('diver', 88, 262, 1.3),
+      makeWreck('drone', 96, 560, 2.6),
+      makeWreck('rock', 1200, 590, 0.5),
+      makeWreck('diver', 322, 636, 1.5),
+      makeWreck('weaver', 962, 640, 0.9),
     ];
     // Grey smoke puffs hanging over the bigger wrecks.
-    for (const [sx, sy] of [[120, 162], [1095, 158], [135, 448], [1085, 463], [250, 568]]) {
+    for (const [sx, sy] of [[120, 162], [1095, 158], [135, 448], [1085, 463], [250, 568], [96, 545], [1200, 575], [322, 620]]) {
       for (let i = 0; i < 2; i++) {
         const sp = makeParticle(sx + i * 22 - 10, sy - i * 12, '#565d78', 10);
         sp.vx = 0; sp.vy = 0; sp.life = 0.85; sp.maxLife = 0.85; sp.r = 9 + i * 3.5;
         w.particles.push(sp);
       }
     }
-    // ~40 embers rising through the side fields.
-    for (let i = 0; i < 40; i++) {
+    // ~40 embers rising through the side fields (v17: 64 — denser
+    // aftermath, same side bands, never the centre column).
+    for (let i = 0; i < 64; i++) {
       const ep = makeParticle(
         i % 2 ? 940 + ((i * 47) % 280) : 60 + ((i * 53) % 280),
         380 + ((i * 61) % 260),
         ['#ff9a2e', '#ff4757', '#ffe93d'][i % 3], 10);
       ep.vx = 0; ep.vy = 0; ep.life = 0.85; ep.maxLife = 0.85; ep.r = 2 + (i % 2);
       w.particles.push(ep);
+    }
+    // v17: drifting debris chunks in the lower side fields, below the
+    // panels and outside the centre column — grey hull shards with a
+    // few still-warm orange edges.
+    for (let i = 0; i < 12; i++) {
+      const left = i % 2 === 0;
+      const dp = makeParticle(
+        left ? 80 + ((i * 67) % 240) : 960 + ((i * 71) % 230),
+        578 + ((i * 29) % 66),
+        i % 3 ? '#8a93b8' : '#ff9a2e', 10);
+      dp.vx = 0; dp.vy = 0; dp.life = 0.85; dp.maxLife = 0.85; dp.r = 2.5 + (i % 2);
+      w.particles.push(dp);
     }
     explosion(w.particles, 290, 605, '#2ee6ff', 22);
     explosion(w.particles, 268, 210, '#ff9a2e', 10);
