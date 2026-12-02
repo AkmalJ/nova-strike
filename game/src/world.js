@@ -5,7 +5,7 @@
 import { FIELD, PLAYER, SCORES, STAGES, CARRIER, CHAIN, DROP_CHANCE, POWERUP_KINDS } from './config.js';
 import {
   makePlayer, makeDrone, makeDiver, makeWeaver, makeRock, makeCarrier,
-  makePlayerBullet, makeEnemyBullet, makeDrop, makePopup, makeParticle, explosion, HOSTILE_KINDS,
+  makePlayerBullet, makeEnemyBullet, makeDrop, makePopup, makeParticle, explosion, shockwave, makeWreck, HOSTILE_KINDS,
 } from './entities.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -14,6 +14,11 @@ export class World {
   constructor(sound) {
     this.sound = sound;
     this.t = 0;
+    // Cabinet-session counters: real plays through this page load. They
+    // are NOT reset by toTitle/startGame — the game-over CABINET panel
+    // reads them, and a fresh page load honestly starts them again.
+    this.playsToday = 0;
+    this.creditsUsed = 0;
     this.stars = Array.from({ length: 110 }, () => ({
       x: Math.random() * 1280, y: Math.random() * 720,
       s: Math.random() < 0.7 ? 2 : 3, v: 24 + Math.random() * 70,
@@ -23,6 +28,10 @@ export class World {
 
   toTitle() {
     this.mode = 'title';
+    this.comms = 'READY WHEN YOU ARE, PILOT.';
+    this.scenery = null;
+    this.dogfight = false;
+    this.overRing = false;
     this.score = 0;
     this.hostiles = [];
     this.pbullets = [];
@@ -30,12 +39,16 @@ export class World {
     this.particles = [];
     this.popups = [];
     this.drops = [];
+    this.rings = [];
+    this.wrecks = [];
     this.player = makePlayer();
     this.flash = 0;
     this.chain = 0;
     this.chainTimer = 0;
     this.maxChain = 0;
     this.shipsLost = 0;
+    this.gemsTaken = 0;
+    this.bombsUsed = 0;
     this.playSeconds = 0;
     this.warningTimer = 0;
     this.shotWarning = false;
@@ -60,6 +73,12 @@ export class World {
     this.chainTimer = 0;
     this.maxChain = 0;
     this.shipsLost = 0;
+    this.gemsTaken = 0;
+    this.bombsUsed = 0;
+    this.rings = [];
+    this.wrecks = [];
+    this.playsToday++;
+    this.creditsUsed++;
     this.warningTimer = 0;
     this.shotWarning = false;
     this.hidePlayer = false;
@@ -97,6 +116,7 @@ export class World {
   startStage(n) {
     this.stage = n;
     this.spec = this.stageSpec(n);
+    this.comms = this.spec.boss ? 'CORE EXPOSED — HIT IT!' : `STAGE ${n} — GIVE 'EM FIRE!`;
     this.mode = 'banner';
     this.bannerTimer = 1.9;
     this.pbullets = [];
@@ -131,12 +151,16 @@ export class World {
     this.kills++;
     const colours = { drone: '#ff3df0', diver: '#ff9a2e', weaver: '#59ff7a', rock: '#b8ab98', carrier: '#ff3df0' };
     explosion(this.particles, h.x, h.y, colours[h.kind] || '#ffffff', h.kind === 'carrier' ? 60 : 16);
+    // Every explosion throws a shockwave ring, and the wreck stays behind.
+    shockwave(this, h.x, h.y, colours[h.kind] || '#ffffff');
+    if (this.wrecks.length < 12) this.wrecks.push(makeWreck(h.kind, h.x, h.y, Math.random() * 6.28));
     // CHAIN scoring: chainTier is the chain built BEFORE this kill (0 cold),
     // so the kill pays base × (1 + 0.5 × chainTier); then the chain grows
     // by one (cap x8) and its 2.5 s decay window restarts.
     const base = SCORES[h.kind] || 100;
     const pts = Math.round(base * (1 + 0.5 * this.chain));
     this.chain = Math.min(CHAIN.cap, this.chain + 1);
+    if (this.chain === 4) this.comms = 'CHAIN x4 — KEEP IT HOT!';
     this.chainTimer = CHAIN.window;
     if (this.chain > this.maxChain) this.maxChain = this.chain;
     this.addScore(pts, h.x, h.y, `+${pts}`);
@@ -169,9 +193,11 @@ export class World {
     this.ebullets = [];
     if (this.lives < 0) {
       this.mode = 'over';
+      this.comms = 'SIGNAL LOST… COIN TO CONTINUE.';
       this.continueTimer = 9.9;
       this.finalScore = this.score;
     } else {
+      if (this.lives <= 1) this.comms = 'HULL CRITICAL — ONE SHIP LEFT!';
       p.x = 640; p.y = 592;
       p.shieldTimer = PLAYER.respawnShieldSeconds;
     }
@@ -180,6 +206,7 @@ export class World {
   fireBomb() {
     if (this.bombs <= 0 || this.mode !== 'play') return;
     this.bombs--;
+    this.bombsUsed++;
     this.flash = 0.45;
     this.sound.bomb();
     for (const h of this.hostiles) {
@@ -198,7 +225,7 @@ export class World {
     else if (d.dropKind === 'AEGIS') { p.aegis = true; this.popups.push(makePopup(p.x, p.y - 30, 'AEGIS SHIELD!', '#59ff7a')); }
     else if (d.dropKind === 'BOMB') { this.bombs++; this.popups.push(makePopup(p.x, p.y - 30, '+1 BOMB', '#ff9a2e')); }
     else if (d.dropKind === 'LIFE') { this.lives++; this.popups.push(makePopup(p.x, p.y - 30, '+1 SHIP', '#ff4757')); }
-    else { this.addScore(SCORES.gem, d.x, d.y, `GEM +${SCORES.gem}`); }
+    else { this.gemsTaken++; this.addScore(SCORES.gem, d.x, d.y, `GEM +${SCORES.gem}`); }
   }
 
   update(dt, input) {
@@ -251,6 +278,19 @@ export class World {
     }
     this.particles = this.particles.filter((e) => !e.dead);
     this.popups = this.popups.filter((e) => !e.dead);
+    // Shockwave rings expand and fade; wrecks drift slowly down-field.
+    for (const r of this.rings || []) {
+      r.life -= dt;
+      r.r += r.vr * dt;
+      if (r.life <= 0) r.dead = true;
+    }
+    this.rings = (this.rings || []).filter((e) => !e.dead);
+    for (const wr of this.wrecks || []) {
+      wr.y += wr.drift * dt;
+      wr.angle += dt * 0.15;
+      if (wr.y > 700) wr.dead = true;
+    }
+    this.wrecks = (this.wrecks || []).filter((e) => !e.dead);
   }
 
   swayFormation(dt, strength) {
@@ -299,8 +339,10 @@ export class World {
     // Auto-fire: the cabinet never stops shooting.
     p.fireTimer -= dt;
     const interval = p.rapidTimer > 0 ? PLAYER.rapidInterval : PLAYER.fireInterval;
+    if (p.muzzle > 0) p.muzzle -= dt;
     if (p.fireTimer <= 0) {
       p.fireTimer = interval;
+      p.muzzle = 0.06; // muzzle-flash glow, drawn by render.js
       this.pbullets.push(makePlayerBullet(p.x, p.y - 22, 0));
       if (p.spreadTimer > 0) {
         this.pbullets.push(makePlayerBullet(p.x - 10, p.y - 14, -150));

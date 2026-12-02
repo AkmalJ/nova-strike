@@ -6,8 +6,9 @@ export const VIEW_W = 1280;
 export const VIEW_H = 720;
 
 // Playfield: the starfield fills the whole cabinet screen; the HUD owns the
-// top 64 px and the bottom 52 px, ships fight in between.
-export const FIELD = { top: 72, bottom: 660, left: 24, right: 1256 };
+// top 64 px and the bottom 80 px (readouts row + comms row), ships fight
+// in between.
+export const FIELD = { top: 72, bottom: 636, left: 24, right: 1256 };
 
 export const PLAYER = {
   radius: 15,

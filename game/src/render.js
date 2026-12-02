@@ -51,6 +51,40 @@ function starfield(ctx, world) {
   ctx.fillRect(0, 150 + Math.sin(world.t * 0.2) * 12, VIEW_W, 90);
   ctx.fillStyle = 'rgba(255,61,240,0.04)';
   ctx.fillRect(0, 430 + Math.cos(world.t * 0.16) * 14, VIEW_W, 110);
+  // ---- environment scenery (dim, behind everything that flies) ----
+  if (world.scenery === 'planet') {
+    for (const [nx, ny, nr, nc] of [[300, 250, 190, '255,61,240'], [880, 430, 230, '46,230,255'], [620, 170, 150, '255,61,240']]) {
+      const g = ctx.createRadialGradient(nx, ny, 10, nx, ny, nr);
+      g.addColorStop(0, `rgba(${nc},0.07)`);
+      g.addColorStop(1, `rgba(${nc},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
+    }
+    // one big ringed planet, upper right, clear of the HUD and formations
+    ctx.fillStyle = 'rgba(96,74,168,0.4)';
+    ctx.beginPath(); ctx.arc(1136, 152, 52, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(140,116,220,0.35)';
+    ctx.beginPath(); ctx.arc(1120, 136, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(170,150,255,0.32)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(1136, 152, 86, 20, -0.32, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (world.scenery === 'station') {
+    // docking-station pylons flanking the boss arena, faint silhouettes
+    ctx.fillStyle = 'rgba(72,84,150,0.28)';
+    ctx.fillRect(70, 182, 26, 148);
+    ctx.fillRect(70, 182, 122, 14);
+    ctx.fillRect(1184, 182, 26, 148);
+    ctx.fillRect(1088, 182, 122, 14);
+    ctx.fillStyle = 'rgba(255,233,61,0.35)';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(78, 214 + i * 30, 5, 5);
+      ctx.fillRect(1192, 214 + i * 30, 5, 5);
+    }
+    ctx.fillStyle = 'rgba(255,71,87,0.5)';
+    ctx.fillRect(81, 168, 4, 4);
+    ctx.fillRect(1195, 168, 4, 4);
+  }
 }
 
 function hud(ctx, world) {
@@ -104,26 +138,44 @@ function hud(ctx, world) {
 
   // ---- WARNING strip: the classic red boss-approach band ----
   if (w.shotWarning || (w.warningTimer || 0) > 0) {
-    ctx.fillStyle = 'rgba(255,38,58,0.88)';
-    ctx.fillRect(FIELD.left, 112, FIELD.right - FIELD.left, 32);
-    ctx.fillStyle = '#ffffff';
-    text(ctx, 'WARNING — SKY CARRIER APPROACHING', 640, 135, 20, '#ffffff', 'center', 3);
+    ctx.fillStyle = 'rgba(255,38,58,0.9)';
+    ctx.fillRect(FIELD.left, 112, FIELD.right - FIELD.left, 40);
+    // black hazard chevrons capping both ends of the strip
+    ctx.fillStyle = '#0a0a14';
+    for (const sx of [FIELD.left + 8, FIELD.right - 8]) {
+      const dir = sx < 640 ? 1 : -1;
+      for (let i = 0; i < 3; i++) {
+        const cx = sx + dir * i * 26;
+        ctx.beginPath();
+        ctx.moveTo(cx, 118);
+        ctx.lineTo(cx + dir * 18, 132);
+        ctx.lineTo(cx, 146);
+        ctx.lineTo(cx + dir * 7, 132);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    text(ctx, 'WARNING — SKY CARRIER APPROACHING', 640, 140, 22, '#ffffff', 'center', 3);
   }
 
-  // ---- bottom control-panel strip ----
+  // ---- bottom control-panel strip (two rows: readouts, then comms) ----
   ctx.fillStyle = 'rgba(8,10,28,0.94)';
-  ctx.fillRect(0, 664, VIEW_W, 56);
+  ctx.fillRect(0, 640, VIEW_W, 80);
   ctx.fillStyle = PALETTE.panelEdge;
-  ctx.fillRect(0, 664, VIEW_W, 3);
-  text(ctx, 'LIVES', 40, 688, 15, PALETTE.cyan);
+  ctx.fillRect(0, 640, VIEW_W, 3);
+  text(ctx, 'LIVES', 40, 668, 15, PALETTE.cyan);
   const ships = Math.max(0, w.lives ?? 3);
-  for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 694, 26);
-  text(ctx, 'BOMBS', 330, 688, 15, PALETTE.orange);
+  for (let i = 0; i < ships; i++) drawSprite(ctx, 'player', 128 + i * 34, 674, 26);
+  // DANGER: last ship standing — the cabinet says so, in red, by the lives.
+  if (w.mode === 'play' && (w.lives ?? 3) <= 1 && Math.floor(w.t * 2.4) % 2 === 0) {
+    text(ctx, 'DANGER', 196, 668, 15, PALETTE.red);
+  }
+  text(ctx, 'BOMBS', 330, 668, 15, PALETTE.orange);
   for (let i = 0; i < Math.max(0, w.bombs ?? 2); i++) {
     ctx.fillStyle = PALETTE.orange;
-    ctx.beginPath(); ctx.arc(412 + i * 26, 696, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(412 + i * 26, 676, 8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = PALETTE.yellow;
-    ctx.fillRect(410 + i * 26, 684, 4, 5);
+    ctx.fillRect(410 + i * 26, 664, 4, 5);
   }
   // active power readout, always captioned
   const p = w.player;
@@ -134,18 +186,72 @@ function hud(ctx, world) {
     else if (p.spreadTimer > 0) { power = `POWER: SPREAD SHOT ${p.spreadTimer.toFixed(1)}s`; frac = p.spreadTimer / 14; }
     else if (p.rapidTimer > 0) { power = `POWER: RAPID FIRE ${p.rapidTimer.toFixed(1)}s`; frac = p.rapidTimer / 12; }
   }
-  text(ctx, power, 520, 688, 15, PALETTE.yellow);
+  text(ctx, power, 520, 668, 15, PALETTE.yellow);
   ctx.fillStyle = '#241a4d';
-  ctx.fillRect(520, 696, 210, 8);
+  ctx.fillRect(520, 676, 210, 8);
   ctx.fillStyle = PALETTE.yellow;
-  ctx.fillRect(520, 696, 210 * Math.max(0, Math.min(1, frac)), 8);
-  text(ctx, 'CREDIT 01', 1240, 688, 17, PALETTE.yellow, 'right');
-  text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', 1240, 710, 12, '#c3cbf5', 'right');
+  ctx.fillRect(520, 676, 210 * Math.max(0, Math.min(1, frac)), 8);
+  text(ctx, 'CREDIT 01', 1240, 668, 17, PALETTE.yellow, 'right');
+  // ---- COMMS row: LT. NOVA's portrait + the radio line of the moment ----
+  if (w.comms) {
+    ctx.strokeStyle = 'rgba(61,75,255,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(30, 678, 500, 38, 6); ctx.stroke();
+    drawSprite(ctx, 'pilot', 54, 697, 34);
+    text(ctx, 'LT. NOVA', 82, 702, 13, PALETTE.yellow, 'left', 1);
+    text(ctx, w.comms, 176, 702, 13, '#e8ecff', 'left', 0);
+  }
+  text(ctx, w.sound && w.sound.muted ? 'SOUND OFF · P PAUSE' : 'M MUTE · P PAUSE', 1240, 702, 12, '#c3cbf5', 'right');
+}
+
+// Battlefield wrecks: dim husks of the fallen, drawn under everything
+// that still flies. Greyed, slow — aftermath, not action.
+function drawWrecks(ctx, w) {
+  for (const wr of w.wrecks || []) {
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    if (wr.wreckKind === 'drone' || wr.wreckKind === 'diver' || wr.wreckKind === 'weaver') {
+      drawSprite(ctx, wr.wreckKind, wr.x, wr.y, 40, wr.angle);
+      ctx.globalAlpha = 0.38;
+      ctx.fillStyle = '#3a3f55';
+      ctx.fillRect(wr.x - 20, wr.y - 14, 40, 28);
+    } else if (wr.wreckKind === 'rock') {
+      drawRock(ctx, wr.x, wr.y, 16, wr.angle, 4.2);
+    } else if (wr.wreckKind === 'carrier') {
+      // a torn chunk of carrier hull: gunmetal shard with a dead light strip
+      ctx.translate(wr.x, wr.y);
+      ctx.rotate(wr.angle);
+      ctx.fillStyle = '#39406e';
+      ctx.beginPath();
+      ctx.moveTo(-46, -12); ctx.lineTo(30, -22); ctx.lineTo(48, 8); ctx.lineTo(-18, 20); ctx.lineTo(-52, 6);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#565d78';
+      for (let i = 0; i < 4; i++) ctx.fillRect(-36 + i * 22, 2, 7, 5);
+    } else {
+      // 'wing' — a bent piece of our own fighter, cyan gone grey-blue
+      ctx.translate(wr.x, wr.y);
+      ctx.rotate(wr.angle);
+      ctx.fillStyle = '#2a6d84';
+      ctx.beginPath();
+      ctx.moveTo(0, -18); ctx.lineTo(30, 12); ctx.lineTo(6, 16); ctx.lineTo(-24, 2);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 function drawPlayer(ctx, w) {
   const p = w.player;
   if (w.mode === 'over' || w.hidePlayer) return;
+  // muzzle flash: a hot glow at the gun mouth on the firing beat
+  if (p.muzzle > 0) {
+    const g = ctx.createRadialGradient(p.x, p.y - 30, 2, p.x, p.y - 30, 26);
+    g.addColorStop(0, 'rgba(255,255,230,0.95)');
+    g.addColorStop(0.4, 'rgba(255,233,61,0.55)');
+    g.addColorStop(1, 'rgba(255,154,46,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(p.x, p.y - 30, 26, 0, Math.PI * 2); ctx.fill();
+  }
   // thrust flame
   const flame = 12 + (p.thrust > 1 ? 7 : 0);
   ctx.fillStyle = PALETTE.orange;
@@ -173,6 +279,7 @@ function drawPlayer(ctx, w) {
 }
 
 function drawEntities(ctx, w) {
+  drawWrecks(ctx, w);
   for (const d of w.drops) {
     if (d.dropKind === 'GEM') {
       drawSprite(ctx, 'gem', d.x, d.y + Math.sin(d.phase) * 3, 30);
@@ -211,6 +318,14 @@ function drawEntities(ctx, w) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
     ctx.fillStyle = pt.colour;
     ctx.fillRect(pt.x - pt.r, pt.y - pt.r, pt.r * 2, pt.r * 2);
+  }
+  ctx.globalAlpha = 1;
+  // shockwave rings: expanding pixel outlines thrown out by explosions
+  for (const rg of w.rings || []) {
+    ctx.globalAlpha = Math.max(0, (rg.life / rg.maxLife) * 0.9);
+    ctx.strokeStyle = rg.colour;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.globalAlpha = 1;
   for (const pop of w.popups) {
@@ -294,6 +409,26 @@ function titleScreen(ctx, w) {
   // hero ship: the fighter the player flies, shown off under the controls
   drawSprite(ctx, 'player', 512, 586, 38);
   text(ctx, 'YOUR SHIP — NOVA FIGHTER', 540, 592, 15, PALETTE.yellow);
+  // attract dogfight vignette: our fighter chasing a drone down the left
+  // margin, the drone already bursting — a taste of the game, kept clear
+  // of every panel and line of text.
+  if (w.dogfight) {
+    drawSprite(ctx, 'drone', 168, 168, 36, 0.5);
+    ctx.strokeStyle = PALETTE.magenta;
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(168, 168, 30, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      ctx.fillStyle = i % 2 ? PALETTE.orange : PALETTE.magenta;
+      ctx.fillRect(168 + Math.cos(a) * 24 - 3, 168 + Math.sin(a) * 24 - 3, 6, 6);
+    }
+    drawSprite(ctx, 'player', 104, 246, 42, -0.35);
+    ctx.fillStyle = PALETTE.cyan;
+    ctx.fillRect(118, 218, 5, 12);
+    ctx.fillRect(126, 206, 5, 12);
+  }
 }
 
 function bannerScreen(ctx, w) {
@@ -318,6 +453,23 @@ function clearScreen(ctx, w) {
 function overScreen(ctx, w) {
   ctx.fillStyle = 'rgba(4,2,10,0.78)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // burning-wreckage horizon: an orange-red glow along the bottom of the
+  // field, kept to the side fields so the centre column stays clean.
+  for (const [gx, gw] of [[FIELD.left, 330], [926, 330]]) {
+    const g = ctx.createLinearGradient(0, 520, 0, 640);
+    g.addColorStop(0, 'rgba(255,90,30,0)');
+    g.addColorStop(1, 'rgba(255,90,30,0.20)');
+    ctx.fillStyle = g;
+    ctx.fillRect(gx, 520, gw, 120);
+  }
+  // one large fading shockwave ring behind the score panel
+  if (w.overRing) {
+    ctx.strokeStyle = PALETTE.magenta;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(640, 452, 252, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   text(ctx, 'GAME OVER', 640, 190, 88, PALETTE.red, 'center', 6);
   text(ctx, 'FINAL SCORE', 640, 248, 22, '#c3cbf5', 'center');
   text(ctx, fmtScore(w.finalScore ?? w.score), 640, 302, 54, PALETTE.yellow, 'center');
@@ -338,14 +490,50 @@ function overScreen(ctx, w) {
     text(ctx, fmtScore(s.score), 745, y, 20, s.you ? PALETTE.yellow : PALETTE.white, 'right');
     if (s.you) text(ctx, 'NEW!', 770, y, 18, PALETTE.green);
   });
-  text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 606, 36, PALETTE.cyan, 'center');
-  text(ctx, 'PRESS ENTER TO PLAY AGAIN', 640, 644, 19, PALETTE.white, 'center');
+  text(ctx, `CONTINUE? ${Math.max(0, Math.ceil(w.continueTimer || 0))}`, 640, 600, 36, PALETTE.cyan, 'center');
+  text(ctx, 'PRESS ENTER TO PLAY AGAIN', 640, 630, 19, PALETTE.white, 'center');
+  // ---- side panels flanking the table, same cabinet panel family ----
+  // LEFT: the run's mission log, every row from real tracked state.
+  panel(ctx, 70, 344, 300, 216, 'MISSION LOG', PALETTE.cyan);
+  const logRows = [
+    ['STAGE REACHED', `${w.stage || 1}`],
+    ['ENEMIES BROKEN', `${w.kills || 0}`],
+    ['GEMS TAKEN', `${w.gemsTaken || 0}`],
+    ['BOMBS USED', `${w.bombsUsed || 0}`],
+    ['MAX CHAIN', `x${w.maxChain || 0}`],
+  ];
+  logRows.forEach(([label, val], i) => {
+    text(ctx, label, 90, 406 + i * 32, 15, '#e8ecff');
+    text(ctx, val, 350, 406 + i * 32, 16, PALETTE.yellow, 'right');
+  });
+  // RIGHT: the cabinet's own book — session plays are really counted in
+  // world.js; FREE PLAY AT is the cabinet's posted rule, not a stat.
+  panel(ctx, 910, 344, 300, 216, 'CABINET', PALETTE.magenta);
+  const cabRows = [
+    ['HI-SCORE', fmtScore(Math.max(HI_SCORES[0].score, w.finalScore ?? w.score))],
+    ['PLAYS TODAY', `${w.playsToday || 0}`],
+    ['CREDITS USED', `${w.creditsUsed || 0}`],
+    ['FREE PLAY AT', '150000'],
+  ];
+  cabRows.forEach(([label, val], i) => {
+    text(ctx, label, 930, 406 + i * 32, 15, '#e8ecff');
+    text(ctx, val, 1190, 406 + i * 32, 16, PALETTE.yellow, 'right');
+  });
 }
 
 export function drawGame(ctx, w) {
   starfield(ctx, w);
   drawEntities(ctx, w);
   drawPlayer(ctx, w);
+  // DANGER state: last ship — a red pulse closes in at the field edges.
+  if (w.mode === 'play' && (w.lives ?? 3) <= 1) {
+    const a = 0.13 + 0.07 * Math.sin(w.t * 5);
+    const g = ctx.createRadialGradient(640, 380, 300, 640, 380, 760);
+    g.addColorStop(0, 'rgba(255,40,60,0)');
+    g.addColorStop(1, `rgba(255,40,60,${a.toFixed(3)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
   if (w.flash > 0) {
     ctx.fillStyle = `rgba(255,255,240,${(w.flash * 1.4).toFixed(3)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);

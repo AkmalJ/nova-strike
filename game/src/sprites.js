@@ -68,6 +68,23 @@ const MAPS = {
       '....D....D....',
     ],
   },
+  // LT. NOVA: the pilot's helmet portrait for the comms box.
+  pilot: {
+    scale: 4,
+    palette: { H: '#2ee6ff', S: '#f2c094', K: '#141433', A: '#ffb02e' },
+    rows: [
+      '....HHH....',
+      '..HHHHHHH..',
+      '.HHHHHHHHH.',
+      '.HHSSSSSHH.',
+      '.HSSSSSSSH.',
+      '.HSSKSSKSH.',
+      '.HSSSSSSSH.',
+      '..SSAAASS..',
+      '..HHHHHHH..',
+      '....HHH....',
+    ],
+  },
   // Bonus gem: amber diamond that drifts down from a wreck.
   gem: {
     scale: 4,

@@ -7,7 +7,7 @@ const base = () => ({ id: nextId++, dead: false });
 export function makePlayer() {
   return {
     ...base(), kind: 'player', x: 640, y: 592, r: 15,
-    fireTimer: 0, shieldTimer: 0, // shieldTimer > 0: respawn protection
+    fireTimer: 0, muzzle: 0, shieldTimer: 0, // shieldTimer > 0: respawn protection
     rapidTimer: 0, spreadTimer: 0, aegis: false, thrust: 0,
   };
 }
@@ -76,6 +76,22 @@ export function makeDrop(x, y, kind) {
 
 export function explosion(into, x, y, colour, count = 16) {
   for (let i = 0; i < count; i++) into.push(makeParticle(x, y, colour));
+}
+
+// Shockwave ring: a one-frame-born expanding pixel circle that every
+// explosion throws out. Lives in world.rings, drawn as an outline.
+export function makeRing(x, y, colour = '#ffe93d', r0 = 10, vr = 210) {
+  return { ...base(), kind: 'ring', x, y, r: r0, vr, life: 0.55, maxLife: 0.55, colour };
+}
+
+export function shockwave(world, x, y, colour) {
+  if (world && Array.isArray(world.rings)) world.rings.push(makeRing(x, y, colour));
+}
+
+// Battlefield wreck: a dead hostile's husk that stays on the field,
+// drifting slowly. kind is the hostile it used to be ('wing' = our own).
+export function makeWreck(kind, x, y, angle = 0) {
+  return { ...base(), kind: 'wreck', wreckKind: kind, x, y, angle, drift: 4 + Math.random() * 7 };
 }
 
 export const HOSTILE_KINDS = new Set(['drone', 'diver', 'weaver', 'rock', 'carrier']);
