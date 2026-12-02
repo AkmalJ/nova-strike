@@ -239,16 +239,21 @@ function hud(ctx, world) {
       ctx.fillStyle = PALETTE.yellow;
       ctx.fillRect(520, 696, 180 * Math.max(0, Math.min(1, frac)), 8);
     }
-    // The comms segment takes the row's free segment, right-of-centre,
-    // before CREDIT 01. Placement is measured, not guessed: the segment
-    // starts 12 px after the readout to its left actually ends, or ends
-    // 12 px before CREDIT 01 begins, whichever leaves it clear of both.
-    // In play the left neighbour is the POWER text; on game over POWER
-    // is gone, so the neighbour is the BOMBS cluster and the segment
-    // rides the main baseline in the freed space, exactly as in play.
-    // The longest pairing (HULL CRITICAL beside POWER: NONE) overflows
-    // even that, so it falls back to compact segment metrics rather
-    // than ever covering a readout.
+    // The comms segment takes the row's free segment. In play it rides
+    // right-of-centre, before CREDIT 01: placement is measured, not
+    // guessed — the segment starts 12 px after the readout to its left
+    // actually ends, or ends 12 px before CREDIT 01 begins, whichever
+    // leaves it clear of both. In play the left neighbour is the POWER
+    // text. The longest pairing (HULL CRITICAL beside POWER: NONE)
+    // overflows even that, so it falls back to compact segment metrics
+    // rather than ever covering a readout.
+    // On game over POWER is gone, the row's middle is empty, and that
+    // same right anchor reads as the segment pushed off to the side —
+    // so on 'over' the segment is CENTRED in the measured free span
+    // between the BOMBS cluster and CREDIT 01, never closer than 24 px
+    // to either neighbour; if a live bomb count ever makes that
+    // impossible, compact metrics get one try, and failing that the
+    // segment centres on the whole strip instead.
     if (w.comms && commsAlpha > 0) {
       const creditStart = 1240 - measure(ctx, 'CREDIT 01', 17, 2);
       const nb = Math.max(0, w.bombs ?? 2);
@@ -256,11 +261,24 @@ function hud(ctx, world) {
       const leftEnd = w.mode === 'over' ? bombsEnd : 520 + measure(ctx, power, 15, 2);
       let gap = 8, labelSp = 1;
       let segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-      let segX = Math.max(creditStart - 12 - segW, leftEnd + 12);
-      if (segX + segW > creditStart - 12) {
-        gap = 4; labelSp = 0;
-        segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-        segX = leftEnd + 8;
+      let segX;
+      if (w.mode === 'over') {
+        segX = (leftEnd + creditStart - segW) / 2;
+        if (segX < leftEnd + 24 || segX + segW > creditStart - 24) {
+          gap = 4; labelSp = 0;
+          segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
+          segX = (leftEnd + creditStart - segW) / 2;
+          if (segX < leftEnd + 24 || segX + segW > creditStart - 24) {
+            segX = (VIEW_W - segW) / 2;
+          }
+        }
+      } else {
+        segX = Math.max(creditStart - 12 - segW, leftEnd + 12);
+        if (segX + segW > creditStart - 12) {
+          gap = 4; labelSp = 0;
+          segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
+          segX = leftEnd + 8;
+        }
       }
       ctx.save();
       ctx.globalAlpha = commsAlpha;
