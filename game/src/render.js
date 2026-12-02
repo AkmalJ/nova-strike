@@ -219,7 +219,11 @@ function hud(ctx, world) {
       ctx.fillStyle = PALETTE.yellow;
       ctx.fillRect(410 + i * 26, 684, 4, 5);
     }
-    // active power readout, always captioned
+    // active power readout, always captioned — except on game over,
+    // where no game is running: "POWER: NONE — GRAB A CHIP!" would be
+    // leaked in-game state on a results screen (the same defect class
+    // the title lost in v5), and the comms segment rides in the space
+    // it frees instead.
     const p = w.player;
     let power = 'POWER: NONE — GRAB A CHIP!';
     let frac = 0;
@@ -228,35 +232,35 @@ function hud(ctx, world) {
       else if (p.spreadTimer > 0) { power = `POWER: SPREAD SHOT ${p.spreadTimer.toFixed(1)}s`; frac = p.spreadTimer / 14; }
       else if (p.rapidTimer > 0) { power = `POWER: RAPID FIRE ${p.rapidTimer.toFixed(1)}s`; frac = p.rapidTimer / 12; }
     }
-    text(ctx, power, 520, 688, 15, PALETTE.yellow);
-    ctx.fillStyle = '#241a4d';
-    ctx.fillRect(520, 696, 180, 8);
-    ctx.fillStyle = PALETTE.yellow;
-    ctx.fillRect(520, 696, 180 * Math.max(0, Math.min(1, frac)), 8);
+    if (w.mode !== 'over') {
+      text(ctx, power, 520, 688, 15, PALETTE.yellow);
+      ctx.fillStyle = '#241a4d';
+      ctx.fillRect(520, 696, 180, 8);
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.fillRect(520, 696, 180 * Math.max(0, Math.min(1, frac)), 8);
+    }
     // The comms segment takes the row's free segment, right-of-centre,
     // before CREDIT 01. Placement is measured, not guessed: the segment
-    // starts 12 px after the POWER text actually ends, or 12 px before
-    // CREDIT 01 begins, whichever leaves it clear of both. The longest
-    // pairing (HULL CRITICAL beside POWER: NONE) overflows even that,
-    // so it falls back to compact segment metrics rather than ever
-    // covering a readout.
-    if (w.comms && w.mode === 'over') {
-      // Game over: the 688 baseline has no room for the segment at all
-      // (SIGNAL LOST… is the longest line, POWER: NONE the longest
-      // readout), so the segment rides inline at the LEFT of the
-      // strip's lower line — the line the microcopy already uses on
-      // the right — permanent, clear of every readout.
-      drawComms(30, 710, 705, 8, 1);
-    } else if (w.comms && commsAlpha > 0) {
+    // starts 12 px after the readout to its left actually ends, or ends
+    // 12 px before CREDIT 01 begins, whichever leaves it clear of both.
+    // In play the left neighbour is the POWER text; on game over POWER
+    // is gone, so the neighbour is the BOMBS cluster and the segment
+    // rides the main baseline in the freed space, exactly as in play.
+    // The longest pairing (HULL CRITICAL beside POWER: NONE) overflows
+    // even that, so it falls back to compact segment metrics rather
+    // than ever covering a readout.
+    if (w.comms && commsAlpha > 0) {
       const creditStart = 1240 - measure(ctx, 'CREDIT 01', 17, 2);
-      const powerEnd = 520 + measure(ctx, power, 15, 2);
+      const nb = Math.max(0, w.bombs ?? 2);
+      const bombsEnd = nb > 0 ? 412 + (nb - 1) * 26 + 8 : 330 + measure(ctx, 'BOMBS', 15, 2);
+      const leftEnd = w.mode === 'over' ? bombsEnd : 520 + measure(ctx, power, 15, 2);
       let gap = 8, labelSp = 1;
       let segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-      let segX = Math.max(creditStart - 12 - segW, powerEnd + 12);
+      let segX = Math.max(creditStart - 12 - segW, leftEnd + 12);
       if (segX + segW > creditStart - 12) {
         gap = 4; labelSp = 0;
         segW = 28 + gap + measure(ctx, 'LT. NOVA', 13, labelSp) + gap + msgW;
-        segX = powerEnd + 8;
+        segX = leftEnd + 8;
       }
       ctx.save();
       ctx.globalAlpha = commsAlpha;
