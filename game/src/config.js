@@ -27,11 +27,13 @@ export const PLAYER = {
 // The bars are the honest relative read of those numbers (5 segments):
 // SPD tracks speedMul (430 / 559 / 344 px/s), POW tracks sustained
 // base output (≈5.9 / ≈9.1 / ≈17.6 bullets a second), BOM is the
-// literal starting bomb count.
+// literal starting bomb count. role/spec/colour are the panel's own
+// dressing (v13): a role tag under each name, and one spec line at
+// the panel's foot that follows the lit hull, in that hull's colour.
 export const SHIPS = [
-  { id: 'nova', name: 'VX-1 NOVA', sprite: 'player', speedMul: 1.0, fireInterval: 0.17, baseSpread: false, startBombs: 2, bars: { spd: 3, pow: 3, bom: 2 } },
-  { id: 'dart', name: 'VX-2 DART', sprite: 'dart', speedMul: 1.3, fireInterval: 0.11, baseSpread: false, startBombs: 1, bars: { spd: 5, pow: 4, bom: 1 } },
-  { id: 'maul', name: 'VX-3 MAUL', sprite: 'maul', speedMul: 0.8, fireInterval: 0.17, baseSpread: true, startBombs: 3, bars: { spd: 2, pow: 5, bom: 3 } },
+  { id: 'nova', name: 'VX-1 NOVA', sprite: 'player', speedMul: 1.0, fireInterval: 0.17, baseSpread: false, startBombs: 2, bars: { spd: 3, pow: 3, bom: 2 }, role: 'ALL-ROUNDER', spec: 'BALANCED HULL — STANDARD ISSUE · TWIN CANNON', colour: '#2ee6ff' },
+  { id: 'dart', name: 'VX-2 DART', sprite: 'dart', speedMul: 1.3, fireInterval: 0.11, baseSpread: false, startBombs: 1, bars: { spd: 5, pow: 4, bom: 1 }, role: 'SPEEDSTER', spec: 'INTERCEPTOR FRAME — OVERSIZED THRUSTERS', colour: '#f4f7ff' },
+  { id: 'maul', name: 'VX-3 MAUL', sprite: 'maul', speedMul: 0.8, fireInterval: 0.17, baseSpread: true, startBombs: 3, bars: { spd: 2, pow: 5, bom: 3 }, role: 'GUNSHIP', spec: 'SIEGE HULL — TRIPLE VOLLEY CANNONS', colour: '#ff9a2e' },
 ];
 
 export const BOMB = { clearBonusPerHostile: 25, flashSeconds: 0.35 };

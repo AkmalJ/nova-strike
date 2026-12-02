@@ -488,6 +488,10 @@ function titleScreen(ctx, w) {
   // by startGame from the SHIPS table). The bars are the honest read
   // of each hull's numbers, and every sprite drawn here is the very
   // sprite that hull flies in play — no cabinet art that isn't real.
+  // v13 fills the panel's height: bigger hulls, a role tag under each
+  // name, and one spec line at the panel's foot that follows the lit
+  // hull in its own colour. The unpicked hulls sit at alpha 0.65 —
+  // dimmed, but whole; the yellow frame alone carries the pick.
   panel(ctx, 452, 356, 376, 252, 'SELECT FIGHTER', PALETTE.yellow);
   const sel = w.shipIndex ?? 0;
   SHIPS.forEach((s, i) => {
@@ -499,13 +503,14 @@ function titleScreen(ctx, w) {
       ctx.beginPath(); ctx.roundRect(cx - 58, 402, 116, 170, 8); ctx.stroke();
     }
     ctx.save();
-    if (!chosen) ctx.globalAlpha = 0.45; // the unpicked hulls sit dimmed
-    drawSprite(ctx, s.sprite, cx, 444, 56);
+    if (!chosen) ctx.globalAlpha = 0.65; // the unpicked hulls sit dimmed
+    drawSprite(ctx, s.sprite, cx, 440, 72);
     ctx.restore();
     text(ctx, s.name, cx, 490, 15, chosen ? PALETTE.white : PALETTE.dim, 'center', 1);
+    text(ctx, s.role, cx, 507, 13, chosen ? PALETTE.white : PALETTE.dim, 'center', 1);
     const statRows = [['SPD', s.bars.spd], ['POW', s.bars.pow], ['BOM', s.bars.bom]];
     statRows.forEach(([label, val], r) => {
-      const by = 502 + r * 22;
+      const by = 514 + r * 19;
       text(ctx, label, cx - 56, by + 8, 11, chosen ? PALETTE.cyan : PALETTE.dim, 'left', 0);
       for (let k = 0; k < 5; k++) {
         ctx.fillStyle = k < val ? (chosen ? PALETTE.yellow : '#7a6a30') : '#241a4d';
@@ -513,26 +518,22 @@ function titleScreen(ctx, w) {
       }
     });
   });
+  // the lit hull's spec line, at the panel's foot in its own colour
+  text(ctx, SHIPS[sel].spec, 640, 593, 13, SHIPS[sel].colour, 'center', 0);
   // Under the panels: the chip list the old HOW TO PLAY panel carried,
   // and the controls compressed to the one line they need — steering
   // is the whole game, the guns fire on their own.
   text(ctx, 'CHIPS: RAPID · SPREAD · AEGIS · +BOMB · +SHIP', 640, 632, 13, PALETTE.magenta, 'center', 0);
   text(ctx, 'ARROWS / WASD — STEER · MOUSE — FOLLOW · SPACE — NOVA BOMB · P — PAUSE', 640, 654, 13, '#c3cbf5', 'center', 0);
-  // attract dogfight vignette: our fighter chasing a drone down the left
-  // margin, the drone already bursting — a taste of the game, kept clear
-  // of every panel and line of text.
+  // attract dogfight vignette: our fighter chasing a three-drone
+  // echelon down the left margin — a taste of the game, kept clear of
+  // every panel and line of text. (v13: the echelon replaces the lone
+  // ringed drone that floated here before — a formation is what the
+  // game actually sends at you.)
   if (w.dogfight) {
-    drawSprite(ctx, 'drone', 168, 168, 36, 0.5);
-    ctx.strokeStyle = PALETTE.magenta;
-    ctx.globalAlpha = 0.8;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(168, 168, 30, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.4;
-      ctx.fillStyle = i % 2 ? PALETTE.orange : PALETTE.magenta;
-      ctx.fillRect(168 + Math.cos(a) * 24 - 3, 168 + Math.sin(a) * 24 - 3, 6, 6);
-    }
+    drawSprite(ctx, 'drone', 116, 122, 36);
+    drawSprite(ctx, 'drone', 154, 150, 36);
+    drawSprite(ctx, 'drone', 192, 178, 36);
     drawSprite(ctx, 'player', 104, 246, 42, -0.35);
     ctx.fillStyle = PALETTE.cyan;
     ctx.fillRect(118, 218, 5, 12);

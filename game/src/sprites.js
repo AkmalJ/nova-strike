@@ -41,23 +41,26 @@ const MAPS = {
       '.....DD.....',
     ],
   },
-  // VX-3 MAUL: the heavy hull — a wide amber wedge with twin red
-  // cannon tips, built to pour out a triple volley.
+  // VX-3 MAUL: the heavy gunship (redrawn v13 — the old flat wedge
+  // read as a brown blob). Blunt flat nose, a cream cockpit canopy
+  // behind it, and two short wings whose tips carry dark cannon pods
+  // with red muzzles raised — the widest hull of the three.
   maul: {
     scale: 4,
-    palette: { O: '#ff9a2e', W: '#fff3d6', R: '#ff4757', D: '#571f04' },
+    palette: { O: '#ff9a2e', o: '#c05e0a', W: '#fff3d6', R: '#ff4757', D: '#571f04' },
     rows: [
-      '......WWWW......',
-      '......WWWW......',
-      '.....WWWWWW.....',
-      '.....WOOOOW.....',
-      '....OOOOOOOO....',
-      '...OOOOOOOOOO...',
-      '.OOOOOOOOOOOOOO.',
-      '.OOO.OOOOOO.OOO.',
-      '.OO..OOOOOO..OO.',
-      '..O..OR..RO..O..',
-      '.....D....D.....',
+      '......OOOOOO......',
+      '.....OOOOOOOO.....',
+      '.....OOOWWOOO.....',
+      '....OOOWWWWOOO....',
+      '....OOOOWWOOOO....',
+      '..R.OOOOOOOOOO.R..',
+      '.oooOOOOOOOOOOooo.',
+      '.oooOOOOOOOOOOooo.',
+      '..OOOOOOOOOOOOOO..',
+      '...OOOOOOOOOOOO...',
+      '....OODDOODDOO....',
+      '......DD..DD......',
     ],
   },
   // Formation drone: magenta saucer bug with a single white eye.
