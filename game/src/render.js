@@ -64,6 +64,25 @@ function starfield(ctx, world) {
     gw.addColorStop(1, 'rgba(46,230,255,0)');
     ctx.fillStyle = gw;
     ctx.fillRect(50, 220, 600, 600);
+    // v18: two more layered nebula washes in other hues + a mid-
+    // brightness star layer, so the play sky reads deep, not flat.
+    // Same alpha class as the v17 wash — atmosphere, never signal.
+    const vw = ctx.createRadialGradient(1080, 610, 20, 1080, 610, 320);
+    vw.addColorStop(0, 'rgba(150,80,255,0.05)');
+    vw.addColorStop(1, 'rgba(150,80,255,0)');
+    ctx.fillStyle = vw;
+    ctx.fillRect(760, 290, 640, 640);
+    const aw = ctx.createRadialGradient(140, 130, 10, 140, 130, 260);
+    aw.addColorStop(0, 'rgba(255,176,46,0.04)');
+    aw.addColorStop(1, 'rgba(255,176,46,0)');
+    ctx.fillStyle = aw;
+    ctx.fillRect(0, 0, 400, 390);
+    ctx.fillStyle = '#8fa3d9';
+    ctx.globalAlpha = 0.75;
+    for (let i = 0; i < 64; i++) {
+      ctx.fillRect((i * 167 + 31) % 1280, (i * 113 + 47) % 720, 2, 2);
+    }
+    ctx.globalAlpha = 1;
     for (let i = 0; i < 5; i++) {
       const dir = i % 2 ? 1 : -1;
       const speed = 13 + (i * 7) % 11; // 13..23 px/s — a slow far drift
@@ -103,8 +122,24 @@ function starfield(ctx, world) {
     ctx.strokeStyle = 'rgba(170,150,255,0.32)';
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.ellipse(1136, 152, 86, 20, -0.32, 0, Math.PI * 2); ctx.stroke();
+    // v18: a second, smaller ringed planet far up the left sky —
+    // depth behind the weaver's patrol lane, clear of the formation.
+    ctx.fillStyle = 'rgba(70,120,160,0.38)';
+    ctx.beginPath(); ctx.arc(150, 118, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(120,180,220,0.3)';
+    ctx.beginPath(); ctx.arc(142, 110, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,200,240,0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(150, 118, 44, 11, -0.3, 0, Math.PI * 2); ctx.stroke();
   }
   if (world.scenery === 'station') {
+    // v18: one distant planet high over the arena's left shoulder,
+    // above the gantry mast and clear of the carrier's hull.
+    ctx.fillStyle = 'rgba(96,74,168,0.35)';
+    ctx.beginPath(); ctx.arc(215, 118, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(170,150,255,0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(215, 118, 32, 8, -0.3, 0, Math.PI * 2); ctx.stroke();
     // docking-station pylons flanking the boss arena: two gantry masts
     // standing clear of the frame edges (128 px in on both sides), each
     // with a top and mid docking arm reaching toward the arena, a lit
@@ -661,6 +696,13 @@ function clearScreen(ctx, w) {
 function overScreen(ctx, w) {
   ctx.fillStyle = 'rgba(4,2,10,0.78)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // v18: the game over wears the cabinet frame too — drawn here,
+  // over this screen's dark overlay (which would dim it to nothing
+  // if it were laid down in drawGame with the play screens' frame),
+  // under the horizon glow and every panel. The composition sits
+  // inside it exactly as it does on the play field; the title
+  // screen stays frameless.
+  fieldFrame(ctx);
   // The centre composition sits at its original geometry (DY = 0, the
   // v1–v8 layout). The v9 farewell slot under PRESS ENTER pushed the
   // whole composition up 12 px to make room in the 34 px band above
@@ -692,7 +734,10 @@ function overScreen(ctx, w) {
   text(ctx, fmtScore(w.finalScore ?? w.score), 640, 302 - DY, 54, PALETTE.yellow, 'center');
   const mins = Math.floor((w.playSeconds || 0) / 60);
   const secs = String(Math.floor((w.playSeconds || 0) % 60)).padStart(2, '0');
-  text(ctx, `SHIPS LOST ${w.shipsLost || 0} · TIME ${mins}:${secs} · MAX CHAIN x${w.maxChain || 0}`, 640, 330 - DY, 16, PALETTE.yellow, 'center');
+  // v18: SHIPS LOST and TIME FLOWN moved into the MISSION LOG (real
+  // rows, below) — the centre line keeps the run's two honours that
+  // headline the table: the chain and the gem haul.
+  text(ctx, `MAX CHAIN x${w.maxChain || 0} · GEMS TAKEN ${w.gemsTaken || 0}`, 640, 330 - DY, 16, PALETTE.yellow, 'center');
   // score table with the player's fresh entry on top
   const entries = [{ name: 'YOU', score: w.finalScore ?? w.score, you: true },
     ...HI_SCORES.map((s) => ({ ...s, you: false }))].sort((a, b) => b.score - a.score).slice(0, 5);
@@ -727,13 +772,15 @@ function overScreen(ctx, w) {
   const logRows = [
     ['STAGE REACHED', `${w.stage || 1}`],
     ['ENEMIES BROKEN', `${w.kills || 0}`],
+    ['SHIPS LOST', `${w.shipsLost || 0}`],
     ['GEMS TAKEN', `${w.gemsTaken || 0}`],
     ['BOMBS USED', `${w.bombsUsed || 0}`],
     ['MAX CHAIN', `x${w.maxChain || 0}`],
+    ['TIME FLOWN', `${mins}:${secs}`],
   ];
   logRows.forEach(([label, val], i) => {
-    text(ctx, label, 90, 406 - DY + i * 32, 15, '#e8ecff');
-    text(ctx, val, 350, 406 - DY + i * 32, 16, PALETTE.yellow, 'right');
+    text(ctx, label, 90, 395 - DY + i * 25, 14, '#e8ecff');
+    text(ctx, val, 350, 395 - DY + i * 25, 15, PALETTE.yellow, 'right');
   });
   // RIGHT: the cabinet's own book — session plays are really counted in
   // world.js; FREE PLAY AT is the cabinet's posted rule, not a stat.

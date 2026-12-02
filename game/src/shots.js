@@ -50,6 +50,19 @@ export function applyShot(world, name) {
       d.x = d.homeX; d.y = d.homeY;
       w.hostiles.push(d);
     }
+    // v18 density: the third row runs its full width, and a FOURTH
+    // formation row packs the band under it. Two fourth-row slots
+    // stay empty where divers already own the air (col 0: the diver
+    // at 300,380; col 2: the diver at 470,372) — rows aligned, no
+    // sprite ever hides another's shape.
+    const d3x = makeDrone(349 + 7 * 98, 300, 7, 2);
+    d3x.x = d3x.homeX; d3x.y = d3x.homeY;
+    w.hostiles.push(d3x);
+    for (const col of [1, 3, 4, 5, 6, 7]) {
+      const d = makeDrone(300 + col * 98, 366, col, 3);
+      d.x = d.homeX; d.y = d.homeY;
+      w.hostiles.push(d);
+    }
     w.hostiles.push(makeDiver(880, 300, 560));
     w.hostiles.push(makeDiver(300, 380, 560));
     w.hostiles.push(makeDiver(1060, 210, 700));
@@ -64,7 +77,13 @@ export function applyShot(world, name) {
     const wv1 = makeWeaver(180, 300); wv1.x = 210; wv1.y = 320;
     const wv2 = makeWeaver(1020, 430); wv2.x = 1050; wv2.y = 430;
     const wv3 = makeWeaver(120, 200); wv3.x = 120; wv3.y = 200;
-    w.hostiles.push(wv1, wv2, wv3);
+    // v18: a fourth weaver skims the right-mid lane, clear of the
+    // rock at 1182,418 and the diver crossing at 1060,210.
+    const wv4 = makeWeaver(1150, 330); wv4.x = 1150; wv4.y = 330;
+    w.hostiles.push(wv1, wv2, wv3, wv4);
+    // v18: one more diver low on the right, under the dive wave and
+    // clear of the ship's angled bullet streams.
+    w.hostiles.push(makeDiver(720, 540, 640));
     // Tumbling asteroid rocks drifting through the fight, plus a thin
     // belt pair riding the far left/right edges of the mid band.
     const rk1 = makeRock(140, 480, 24); rk1.y = 480; rk1.angle = 0.7;
@@ -98,6 +117,10 @@ export function applyShot(world, name) {
     for (let i = 0; i < 5; i++) w.ebullets.push(makeEnemyBullet(180 + i * 230, 420 + (i % 2) * 110, -14, 205));
     for (let i = 0; i < 5; i++) w.ebullets.push(makeEnemyBullet(200 + i * 220, 250, 12, 200));
     for (let i = 0; i < 6; i++) w.ebullets.push(makeEnemyBullet(300 + i * 150, 480, -10, 205));
+    // v18: two more orb lanes in the same lanes' rhythm — one under
+    // the fourth formation row, one low over the asteroid cluster.
+    for (let i = 0; i < 6; i++) w.ebullets.push(makeEnemyBullet(280 + i * 140, 395, -8, 205));
+    for (let i = 0; i < 4; i++) w.ebullets.push(makeEnemyBullet(360 + i * 170, 520, 10, 200));
     // Weaver aimed fire: two short streaks of orbs lanced at the ship,
     // so the mid band carries aimed bullet traffic too.
     for (const [sx, sy] of [[174, 245], [220, 283], [266, 322]]) {
@@ -137,6 +160,9 @@ export function applyShot(world, name) {
     w.drops.push(makeDrop(760, 380, 'SPREAD'));
     w.drops.push(makeDrop(240, 470, 'GEM'));
     w.drops.push(makeDrop(1005, 330, 'RAPID'));
+    // v18: a fourth chip rides the low-left lane, clear of the new
+    // rock cluster and the engine trail.
+    w.drops.push(makeDrop(430, 545, 'BOMB'));
     w.player.muzzle = 0.06; // muzzle flash caught on the firing beat
     w.t = 3.2;
     return;
@@ -181,6 +207,20 @@ export function applyShot(world, name) {
     const wvL = makeWeaver(300, 470); wvL.x = 300; wvL.y = 470;
     w.hostiles.push(wvL);
     w.hostiles.push(makeDiver(1100, 470, 900));
+    // v18 density: the escort screen thickens to 30 hostiles — a
+    // second weaver inside the left arc, a diver under the right
+    // gantry, one low-left diver, and a bottom arc of four drones
+    // sweeping under the carrier, every slot checked clear of the
+    // turret fans, the BOMB drop and the player's bullet fan.
+    const wvB = makeWeaver(430, 430); wvB.x = 430; wvB.y = 430;
+    w.hostiles.push(wvB);
+    w.hostiles.push(makeDiver(1150, 380, 980));
+    w.hostiles.push(makeDiver(380, 520, 500));
+    for (const [ax, ay] of [[455, 500], [545, 528], [880, 530], [975, 515]]) {
+      const d = makeDrone(ax, ay, 0, 4);
+      d.x = d.homeX; d.y = d.homeY;
+      w.hostiles.push(d);
+    }
     const rk = makeRock(150, 210, 21); rk.y = 210; rk.angle = 1.2;
     w.hostiles.push(rk);
     w.queue = { divers: 0, weavers: 0, rocks: 0 };
@@ -207,11 +247,14 @@ export function applyShot(world, name) {
       for (let i = -3; i <= 3; i++) {
         w.ebullets.push(makeEnemyBullet(700 + off + i * 27, 330 + Math.abs(i) * 14, i * 40, 190));
         w.ebullets.push(makeEnemyBullet(700 + off + i * 31, 388 + Math.abs(i) * 15, i * 55, 200));
+        // v18: a third, wider row under each fan — the curtain reads
+        // as a curtain, same geometry, one beat lower.
+        w.ebullets.push(makeEnemyBullet(700 + off + i * 34, 446 + Math.abs(i) * 16, i * 70, 210));
       }
     }
     // Wing-pod fans: a diagonal curtain of orbs raking down-outward from
     // each wing pod, so the side fields carry bullet patterns too.
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 8; k++) {
       w.ebullets.push(makeEnemyBullet(486 - k * 27, 306 + k * 29, -64 - k * 14, 196));
       w.ebullets.push(makeEnemyBullet(914 + k * 27, 306 + k * 29, 64, 196));
     }
